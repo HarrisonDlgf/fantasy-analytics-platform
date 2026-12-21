@@ -1,0 +1,127 @@
+{% extends "base.html" %}{% load league_extras static %}
+{% block title %}All-time records — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">{{ league.first_season }}–{{ league.last_season }}</div>
+    <h1 style="margin-top:10px">All-time records</h1>
+    <p class="hero__tagline">Every column sorts. Managers who changed platform accounts are
+      counted once — career totals follow the person, not the username.</p>
+    <div style="margin-top:20px" class="toggle">
+      <a href="{% url 'leagues:records' %}" class="{% if scope == 'active' %}is-active{% endif %}">{{ league.current_season }} Field</a>
+      <a href="{% url 'leagues:records_scoped' 'all' %}" class="{% if scope != 'active' %}is-active{% endif %}">All-Time</a>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="table-wrap">
+      <table id="records-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th class="sortable" data-type="text">Manager</th>
+            <th class="sortable n" data-type="num">Szn</th>
+            <th class="sortable n" data-type="text">Record</th>
+            <th class="sortable n" data-type="num" data-dir="desc">Win %</th>
+            <th class="sortable n" data-type="num">PPG</th>
+            <th class="sortable n" data-type="num">PA/G</th>
+            <th class="sortable n" data-type="num" title="Seasons that made the playoff bracket">Berths</th>
+            <th class="sortable n" data-type="num" title="Championship bracket only — consolation games are excluded">Playoff W-L</th>
+            <th class="sortable n" data-type="num">Titles</th>
+            {% if has_divisions %}<th class="sortable n" data-type="num" title="Division titles">Div</th>{% endif %}
+            <th class="sortable n" data-type="num" title="Seasons finishing first in the regular season">Reg 1st</th>
+            <th class="sortable n" data-type="num" title="Seasons leading the league in regular-season points">PF 1st</th>
+            <th class="sortable n" data-type="num">Top 3</th>
+            <th class="sortable n" data-type="num">Last</th>
+            <th class="sortable n" data-type="num">Avg fin</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td class="rank">{{ forloop.counter }}</td>
+            <td class="strong">
+              <a href="{% url 'leagues:manager_detail' r.owner.pk %}">{{ r.owner.name }}</a>
+              {% if not r.owner.is_active %}<span class="tag-alum">Alum</span>{% endif %}
+            </td>
+            <td class="n" data-v="{{ r.seasons }}">{{ r.seasons }}</td>
+            <td class="n">{{ r.record }}</td>
+            <td class="n strong" data-v="{{ r.win_pct }}">{{ r.win_pct }}</td>
+            <td class="n" data-v="{{ r.ppg }}">{{ r.ppg }}</td>
+            <td class="n" data-v="{{ r.pa_per_g }}">{{ r.pa_per_g }}</td>
+            <td class="n" data-v="{{ r.playoff_appearances }}">{{ r.playoff_appearances }}<span style="color:var(--text-faint)">/{{ r.seasons }}</span></td>
+            <td class="n" data-v="{{ r.playoff_wins }}">{{ r.playoff_record }}{% if r.has_consolation %}<span class="info" tabindex="0" role="note" aria-label="Championship bracket only. Consolation bracket: {{ r.consolation_record }}"><span class="info__icon" aria-hidden="true">i</span><span class="info__bubble">Championship bracket only.<br>Consolation bracket: <b>{{ r.consolation_record }}</b></span></span>{% endif %}</td>
+            <td class="n" data-v="{{ r.titles }}">
+              {% if r.titles %}<span class="pill pill--gold">{{ r.titles }}</span>{% else %}<span style="color:var(--text-faint)">0</span>{% endif %}</td>
+            {% if has_divisions %}<td class="n" data-v="{{ r.division_titles }}">{{ r.division_titles }}</td>{% endif %}
+            <td class="n" data-v="{{ r.regular_titles }}">{{ r.regular_titles }}</td>
+            <td class="n" data-v="{{ r.points_titles }}">{{ r.points_titles }}</td>
+            <td class="n" data-v="{{ r.top3 }}">{{ r.top3 }}</td>
+            <td class="n" data-v="{{ r.last_places }}">
+              {% if r.last_places %}<span class="pill pill--loss">{{ r.last_places }}</span>{% else %}<span style="color:var(--text-faint)">0</span>{% endif %}</td>
+            <td class="n" data-v="{{ r.avg_finish }}">{{ r.avg_finish }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head"><h2>Single-game record book</h2><span class="eyebrow">Every game since {{ league.first_season }}</span></div>
+    <div class="grid-2">
+      <div class="panel">
+        <div class="eyebrow" style="color:var(--accent);margin-bottom:8px">Highest scores</div>
+        {% for s in game_records.high_scores %}
+          <div class="statlist__row">
+            <span><span class="rank num">{{ forloop.counter }}</span>
+              <span class="strong">{{ s.owner.name }}</span>
+              <span style="color:var(--text-faint);font-size:11.5px"> · {{ s.year }} wk {{ s.week }}{% if s.is_playoff %} · playoff{% endif %}</span></span>
+            <span class="statlist__v">{{ s.score|floatformat:1 }}{% include "leagues/_lineup_modal.html" with entry=s scope="r" %}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="panel">
+        <div class="eyebrow" style="color:var(--accent);margin-bottom:8px">Lowest scores</div>
+        {% for s in game_records.low_scores %}
+          <div class="statlist__row">
+            <span><span class="rank num">{{ forloop.counter }}</span>
+              <span class="strong">{{ s.owner.name }}</span>
+              <span style="color:var(--text-faint);font-size:11.5px"> · {{ s.year }} wk {{ s.week }}</span></span>
+            <span class="statlist__v">{{ s.score|floatformat:1 }}{% include "leagues/_lineup_modal.html" with entry=s scope="r" %}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="panel">
+        <div class="eyebrow" style="color:var(--accent);margin-bottom:8px">Biggest blowouts</div>
+        {% for g in game_records.blowouts %}
+          <div class="statlist__row">
+            <span><span class="rank num">{{ forloop.counter }}</span>
+              <span class="strong">{{ g.winner.owner.name }}</span>
+              <span style="color:var(--text-faint);font-size:11.5px"> over {{ g.loser.owner.name }} · {{ g.year }}</span></span>
+            <span class="statlist__v">{{ g.win_score|floatformat:1 }}–{{ g.lose_score|floatformat:1 }}{% include "leagues/_lineup_modal.html" with entry=g scope="r" %}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="panel">
+        <div class="eyebrow" style="color:var(--accent);margin-bottom:8px">Highest-scoring games</div>
+        {% for g in game_records.shootouts %}
+          <div class="statlist__row">
+            <span><span class="rank num">{{ forloop.counter }}</span>
+              <span class="strong">{{ g.winner.owner.name }}</span>
+              <span style="color:var(--text-faint);font-size:11.5px"> v {{ g.loser.owner.name }} · {{ g.year }}</span></span>
+            <span class="statlist__v">{{ g.total|floatformat:1 }}{% include "leagues/_lineup_modal.html" with entry=g scope="r" %}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/lineups.js' %}"></script><script src="{% static 'js/sort.js' %}"></script>{% endblock %}

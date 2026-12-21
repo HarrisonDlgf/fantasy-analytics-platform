@@ -1,0 +1,61 @@
+{% comment %}
+Eye-icon button plus its dialog, for anything that names two teams and a week.
+Expects `entry` with: id, week, sides [(team, lineup, score, won)], has_lineups,
+has_points, and optionally year and label.
+{% endcomment %}
+{% if entry.has_lineups %}
+<button class="peek" type="button" data-lineup="lineup-{{ scope|default:'m' }}-{{ entry.id }}"
+        aria-label="Show the lineups for this matchup" title="Show lineups">
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+    <path d="M1.5 12S5 5.5 12 5.5 22.5 12 22.5 12 19 18.5 12 18.5 1.5 12 1.5 12Z"
+          fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+  </svg>
+</button>
+
+<div class="lineup-modal" id="lineup-{{ scope|default:'m' }}-{{ entry.id }}" hidden
+     role="dialog" aria-modal="true" aria-label="Matchup lineups">
+  <div class="lineup-modal__panel" role="document">
+    <div class="lineup-modal__head">
+      <div>
+        <div class="eyebrow" style="color:var(--accent)">
+          {% if entry.year %}{{ entry.year }} · {% endif %}Week {{ entry.week }}{% if entry.is_playoff %} · Playoffs{% endif %}
+        </div>
+        <h3 style="margin-top:5px">
+          {% for side, lineup, score, won in entry.sides %}{% if not forloop.first %} vs {% endif %}{{ side.owner.name }}{% endfor %}
+        </h3>
+      </div>
+      <button class="lineup-modal__close" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="lineup-modal__body">
+      {% for side, lineup, score, won in entry.sides %}
+        <div class="lineup {% if won %}lineup--won{% endif %}">
+          <div class="lineup__head">
+            <span class="lineup__who">{{ side.owner.name }}</span>
+            <span class="lineup__total num">{{ score|floatformat:1 }}</span>
+          </div>
+          <div class="lineup__team">{{ side.team_name }}</div>
+          <table class="roster__table">
+            <tbody>
+            {% for p in lineup %}
+              <tr>
+                <td class="roster__slot">{{ p.slot }}</td>
+                <td>{{ p.player_name }}{% if p.pro_team %}
+                  <span style="color:var(--text-faint);font-size:11px">{{ p.pro_team }}</span>{% endif %}</td>
+                {% if entry.has_points %}<td class="n strong">{{ p.points|floatformat:1 }}</td>{% endif %}
+              </tr>
+            {% empty %}
+              <tr><td colspan="3" style="color:var(--text-faint)">No lineup recorded.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          {% if not entry.has_points %}
+            <div style="margin-top:8px;font-size:11.5px;color:var(--text-faint)">
+              No per-player scoring available for this season.</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}

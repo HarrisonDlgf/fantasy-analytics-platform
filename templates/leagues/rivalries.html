@@ -1,0 +1,127 @@
+{% extends "base.html" %}{% load league_extras static %}
+{% block title %}Rivalries — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Grudges, quantified</div>
+    <h1 style="margin-top:10px">Rivalries</h1>
+    <p class="hero__tagline">Pick any two managers to see every game they've played.</p>
+
+    <form method="get" id="rivalry-form" data-base="/rivalries/" style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <select class="select" name="a">
+        <option value="">— Pick a manager —</option>
+        {% for o in owners %}<option value="{{ o.pk }}" {% if detail and detail.a.pk == o.pk %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
+      </select>
+      <span style="color:var(--text-faint)">vs</span>
+      <select class="select" name="b">
+        <option value="">— Pick a manager —</option>
+        {% for o in owners %}<option value="{{ o.pk }}" {% if detail and detail.b.pk == o.pk %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
+      </select>
+      <button class="select" style="cursor:pointer;font-weight:600;color:var(--accent)" type="submit">Compare</button>
+    </form>
+    {% if compare_error %}
+      <div style="margin-top:12px;color:var(--text-dim);font-size:13.5px">{{ compare_error }}</div>
+    {% endif %}
+  </div>
+</div>
+
+{% if rivalry_week.pairs %}
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Rivalry week</h2>
+      <span class="eyebrow">Week {{ rivalry_week.week }}{% if rivalry_week.from_season %} · from {{ rivalry_week.from_season }}{% endif %}</span>
+    </div>
+    <div class="grid-2">
+      {% for row in rivalry_week.pairs %}
+        <a class="panel rival-card" href="{% url 'leagues:rivalry_detail' row.a.pk row.b.pk %}">
+          <div class="rival-card__side">
+            <span class="rival-card__name">{{ row.a.name }}</span>
+            <span class="rival-card__wins num">{{ row.record.a_wins }}</span>
+            <span class="rival-card__label">win{{ row.record.a_wins|pluralize }}</span>
+          </div>
+          <span class="rival-card__v">v</span>
+          <div class="rival-card__side">
+            <span class="rival-card__name">{{ row.b.name }}</span>
+            <span class="rival-card__wins num">{{ row.record.b_wins }}</span>
+            <span class="rival-card__label">win{{ row.record.b_wins|pluralize }}</span>
+          </div>
+          <div class="rival-card__meta">
+            {% if row.meetings %}{{ row.meetings }} meeting{{ row.meetings|pluralize }}{% if row.record.ties %} · {{ row.record.ties }} tied{% endif %}
+            {% else %}Never met{% endif %}
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if detail %}
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>{{ detail.a.name }} vs {{ detail.b.name }}</h2>
+      <span class="eyebrow">{{ detail.games|length }} meetings</span>
+    </div>
+
+    <div class="tiles" style="margin-top:0">
+      <div class="tile"><div class="tile__value num" style="color:var(--diverge-high)">{{ detail.a_wins }}</div>
+        <div class="tile__label eyebrow">{{ detail.a.name }} wins</div></div>
+      <div class="tile"><div class="tile__value num" style="color:var(--diverge-low)">{{ detail.b_wins }}</div>
+        <div class="tile__label eyebrow">{{ detail.b.name }} wins</div></div>
+      {% if detail.ties %}<div class="tile"><div class="tile__value num">{{ detail.ties }}</div><div class="tile__label eyebrow">Ties</div></div>{% endif %}
+    </div>
+
+    <div class="table-wrap" style="margin-top:22px">
+      <table>
+        <thead><tr>
+          <th class="n">Year</th><th class="n">Wk</th><th>{{ detail.a.name }}</th>
+          <th class="n">Score</th><th class="n">Score</th><th>{{ detail.b.name }}</th><th class="n">Margin</th>
+        </tr></thead>
+        <tbody>
+        {% for g in detail.games %}
+          <tr>
+            <td class="n strong">{{ g.year }}</td>
+            <td class="n" style="color:var(--text-faint)">{{ g.week }}{% if g.is_playoff %} <span class="pill pill--ghost">PO</span>{% endif %}</td>
+            <td style="color:var(--text-dim)">{{ g.a_team }}</td>
+            <td class="n {% if g.a_score > g.b_score %}strong{% endif %}"
+                style="{% if g.a_score > g.b_score %}color:var(--diverge-high){% endif %}">{{ g.a_score|floatformat:1 }}</td>
+            <td class="n {% if g.b_score > g.a_score %}strong{% endif %}"
+                style="{% if g.b_score > g.a_score %}color:var(--diverge-low){% endif %}">{{ g.b_score|floatformat:1 }}</td>
+            <td style="color:var(--text-dim)">{{ g.b_team }}</td>
+            <td class="n" style="color:var(--text-faint)">{{ g.margin|floatformat:1 }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Closest running feuds</h2>
+      <span class="eyebrow">Most-played pairings nearest to dead even</span>
+    </div>
+    <div class="grid-3">
+      {% for c in candidates %}
+        <a class="panel" href="{% url 'leagues:rivalry_detail' c.a.pk c.b.pk %}" style="display:block">
+          <div class="eyebrow" style="color:var(--accent)">{{ c.played }} meetings</div>
+          <div class="strong" style="margin-top:8px;font-size:15px">{{ c.a.name }}</div>
+          <div style="color:var(--text-faint);font-size:12px;margin:2px 0">vs</div>
+          <div class="strong" style="font-size:15px">{{ c.b.name }}</div>
+          <div class="num" style="margin-top:10px;font-size:20px;font-weight:700">{{ c.label }}</div>
+        </a>
+      {% empty %}
+        <div class="empty">Not enough games played yet to call anything a rivalry.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/rivalry-form.js' %}"></script>{% endblock %}

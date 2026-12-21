@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load league_extras %}
+{% block title %}Rules — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">The rulebook</div>
+    <h1 style="margin-top:10px">League rules</h1>
+    <p class="hero__tagline">Format details come straight from the league settings. Buy-in,
+      payouts, waivers and house rules are written below.</p>
+    {% if league_cfg.rulebook_url %}
+      <a class="rulebook-link" href="{{ league_cfg.rulebook_url }}" target="_blank" rel="noopener">
+        <span>📄</span>
+        <span>
+          <span class="rulebook-link__label">{{ league_cfg.rulebook_label|default:"Read the full rulebook" }}</span>
+          <span class="rulebook-link__host">Opens in a new tab</span>
+        </span>
+        <span style="margin-left:auto;color:var(--accent)">→</span>
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="section-head"><h2>{{ league.current_season }} format</h2><span class="eyebrow">From league settings</span></div>
+    <div class="tiles" style="margin-top:0">
+      <div class="tile"><div class="tile__value num">{{ current_season.team_count }}</div><div class="tile__label eyebrow">Teams</div></div>
+      <div class="tile"><div class="tile__value num">{{ current_season.divisions|length }}</div><div class="tile__label eyebrow">Divisions</div></div>
+      <div class="tile"><div class="tile__value num">{{ current_season.reg_season_weeks }}</div><div class="tile__label eyebrow">Regular season weeks</div></div>
+      <div class="tile"><div class="tile__value num">{{ current_season.playoff_team_count }}</div><div class="tile__label eyebrow">Playoff teams</div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    {% if sections %}
+      {% for s in sections %}
+        <div style="margin-bottom:32px">
+          <div class="section-head"><h2>{{ s.title }}</h2></div>
+          <div class="prose">{{ s.body_markdown|markdown }}</div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">The rulebook hasn't been written up yet.</div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

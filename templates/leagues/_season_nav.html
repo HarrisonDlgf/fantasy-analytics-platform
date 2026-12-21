@@ -1,0 +1,12 @@
+{% comment %}Jump to any season. `all_seasons` newest-first; `season` optional (marks current).{% endcomment %}
+<div class="year-nav">
+  {% for s in all_seasons %}
+    <a class="year-nav__item {% if season and s.year == season.year %}is-current{% endif %} {% if not s.is_complete %}is-live{% endif %}"
+       href="{% url 'leagues:season_detail' s.year %}">
+      <div class="year-nav__year">{{ s.year }}</div>
+      <div class="year-nav__who">
+        {% if s.champion %}🏆 {{ s.champion.name }}{% elif not s.is_complete %}In progress{% else %}—{% endif %}
+      </div>
+    </a>
+  {% endfor %}
+</div>

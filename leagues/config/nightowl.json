@@ -1,0 +1,88 @@
+{
+  "slug": "nightowl",
+  "name": "Night Owl Dynasty League",
+  "short_name": "NODL",
+  "tagline": "Fourteen teams, superflex dynasty, every manager renamed.",
+  "provider": "sleeper",
+  "external_id": "0",
+  "first_season": 2024,
+  "last_season": 2025,
+  "current_season": 2026,
+  "former_names": {},
+  "theme": {
+    "accent": "#6aa9e9",
+    "accent_soft": "#a3cbf3",
+    "accent_ink": "#06121f",
+    "surface": "#12171f",
+    "surface_raised": "#181f29",
+    "surface_sunken": "#0d1117",
+    "hairline": "#242c38",
+    "text": "#eef2f7",
+    "text_dim": "#9aa6b4",
+    "text_faint": "#6b7684",
+    "positive": "#2fa87a",
+    "negative": "#d45549",
+    "diverge_high": "#3f8fd0",
+    "diverge_low": "#c2703a",
+    "diverge_mid": "#363f4c",
+    "cat_1": "#3f8fd0",
+    "cat_2": "#2fa87a",
+    "cat_3": "#a972dd",
+    "cat_4": "#c2703a"
+  },
+  "identity": {
+    "_comment": "Demo league: every person, handle and uid here is fictional.",
+    "merge_groups": [],
+    "never_merge": [],
+    "name_overrides": {},
+    "exclude_uids": [],
+    "roster_owners": {
+      "2025:13": "618976529065930242"
+    }
+  },
+  "site_title": "Night Owl Dynasty League (demo)",
+  "share_description": "Night Owl Dynasty League: a demo league with every manager renamed.",
+  "site_url": "",
+  "demo": true,
+  "roster_weeks": "all",
+  "place_non_playoff_by_regular_season": true,
+  "rulebook_label": "Read the full rulebook",
+  "non_playoff_tiebreak": {
+    "default": "points_for",
+    "2024": "head_to_head"
+  },
+  "rivalry": {
+    "week": 18,
+    "from_season": 2026,
+    "pairs": [
+      [
+        "Zane Kingsley",
+        "Desmond Marchetti"
+      ],
+      [
+        "Hollis Esposito",
+        "Elliot Castellanos"
+      ],
+      [
+        "Dorian Dunmore",
+        "Otis Yardley"
+      ],
+      [
+        "Beck Abernathy",
+        "Rafael Lockhart"
+      ],
+      [
+        "Blake Fairbanks",
+        "Cyrus Oyelaran"
+      ],
+      [
+        "Wren Thackeray",
+        "Yannick Sandoval"
+      ],
+      [
+        "Dakota Takahashi",
+        "Tatum Eastwick"
+      ]
+    ]
+  }
+}

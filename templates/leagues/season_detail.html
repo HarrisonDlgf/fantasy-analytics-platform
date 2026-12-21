@@ -1,0 +1,269 @@
+{% extends "base.html" %}{% load league_extras static %}
+{% block title %}{{ season.year }} season — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">{{ season.league_name }}{% if not season.is_complete %} · in progress{% endif %}</div>
+    <h1 style="margin-top:10px">{{ season.year }} season</h1>
+    <div class="chips" style="margin-top:16px">
+      {% if prev %}<a class="chip" href="{% url 'leagues:season_detail' prev.year %}">← {{ prev.year }}</a>{% endif %}
+      {% if next %}<a class="chip" href="{% url 'leagues:season_detail' next.year %}">{{ next.year }} →</a>{% endif %}
+      <span class="chip">{{ season.team_count }} teams</span>
+      <span class="chip">{{ season.reg_season_weeks }}-week regular season</span>
+      {% if season.playoff_team_count %}<span class="chip">{{ season.playoff_team_count }} playoff teams</span>{% endif %}
+      {% if season.draft_rounds %}<a class="chip chip--gold" href="{% url 'leagues:draft' season.year %}">Draft board →</a>{% endif %}
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>{% if season.is_complete %}Final standings{% else %}The field{% endif %}</h2>
+      {% if not season.is_complete %}<span class="eyebrow">No games played yet</span>{% endif %}
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th></th><th>Team</th><th>Manager</th><th>Division</th>
+          <th class="n">Record</th><th class="n">PF</th><th class="n">PA</th><th class="n">PPG</th>
+        </tr></thead>
+        <tbody>
+        {% for t in standings %}
+          <tr class="{% if t.final_standing == 1 %}row-champ{% elif t.final_standing == season.team_count %}row-last{% endif %}
+                     {% if t.final_lineup %}row-expandable{% endif %}"
+              {% if t.final_lineup %}data-roster="roster-{{ t.pk }}" tabindex="0" role="button"
+                 aria-expanded="false" aria-controls="roster-{{ t.pk }}"
+                 title="Show week {{ roster_week }} lineup"{% endif %}>
+            <td class="rank">{% if has_played %}{{ t.final_standing|default:forloop.counter }}{% else %}—{% endif %}</td>
+            <td class="strong">
+              {% if t.final_lineup %}<span class="chevron" aria-hidden="true">›</span>{% endif %}
+              {{ t.team_name }}
+              {% if t.final_standing == 1 %}<span class="pill pill--gold" style="margin-left:6px">🏆</span>{% endif %}</td>
+            <td><a href="{% url 'leagues:manager_detail' t.owner.pk %}" style="color:var(--text-dim)">{{ t.owner.name }}</a>
+              {% comment %}A co-owner who was never a team's primary owner has no
+              manager page -- they're excluded from manager lists and all-time
+              records by design -- so only the ones who are link.{% endcomment %}
+              {% for co in t.co_owners.all %}<span style="color:var(--text-faint);font-size:12px">
+                &amp; {% if co.is_manager %}<a href="{% url 'leagues:manager_detail' co.pk %}" style="color:inherit">{{ co.name }}</a>{% else %}{{ co.name }}{% endif %}</span>{% endfor %}</td>
+            <td style="color:var(--text-faint);font-size:12.5px">{{ t.division_name }}</td>
+            <td class="n">{{ t.record }}</td>
+            <td class="n">{{ t.points_for|floatformat:1 }}</td>
+            <td class="n">{{ t.points_against|floatformat:1 }}</td>
+            <td class="n">{{ t.ppg }}</td>
+          </tr>
+          {% if t.final_lineup %}
+          <tr class="roster-row" id="roster-{{ t.pk }}" hidden>
+            <td colspan="8">
+              <div class="roster">
+                <div class="roster__head">
+                  <strong>{{ t.team_name }}</strong>
+                  {% if t.first_lineup %}
+                    <div class="roster__tabs" role="tablist">
+                      <button type="button" class="roster__tab" data-pane="first">Week {{ season.opening_week }}</button>
+                      <button type="button" class="roster__tab is-active" data-pane="last">Week {{ season.title_week }}</button>
+                      <button type="button" class="roster__tab" data-pane="both">Side by side</button>
+                    </div>
+                  {% else %}
+                    <span class="eyebrow">Week {{ roster_week }} lineup</span>
+                  {% endif %}
+                  {% if not roster_has_points %}
+                    <span class="eyebrow" style="color:var(--text-faint);text-transform:none;letter-spacing:0">
+                      No per-player scoring available this far back</span>
+                  {% endif %}
+                </div>
+
+                {% if t.first_lineup %}
+                <div class="roster__pane" data-pane="first" hidden>
+                  {% include "leagues/_lineup_table.html" with rows=t.first_lineup %}
+                </div>
+                {% endif %}
+
+                <div class="roster__pane" data-pane="last">
+                  {% include "leagues/_lineup_table.html" with rows=t.final_lineup %}
+                </div>
+
+                {% if t.compare_rows %}
+                <div class="roster__pane" data-pane="both" hidden>
+                  <table class="roster__table roster__compare">
+                    <thead><tr>
+                      <th>Slot</th>
+                      <th>Week {{ season.opening_week }}</th>
+                      {% if roster_has_points %}<th class="n">Pts</th>{% endif %}
+                      <th>Week {{ season.title_week }}</th>
+                      {% if roster_has_points %}<th class="n">Pts</th>{% endif %}
+                    </tr></thead>
+                    <tbody>
+                    {% for row in t.compare_rows %}
+                      <tr class="{% if row.kept %}is-kept{% else %}is-changed{% endif %}">
+                        <td class="roster__slot">{{ row.slot }}</td>
+                        <td>{{ row.first.player_name|default:"—" }}</td>
+                        {% if roster_has_points %}
+                          <td class="n">{% if row.first %}{{ row.first.points|floatformat:1 }}{% endif %}</td>
+                        {% endif %}
+                        <td>{% if row.kept %}<span class="kept-mark" title="Same player">=</span>{% endif %}
+                          {{ row.last.player_name|default:"—" }}</td>
+                        {% if roster_has_points %}
+                          <td class="n strong">{% if row.last %}{{ row.last.points|floatformat:1 }}{% endif %}</td>
+                        {% endif %}
+                      </tr>
+                    {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endif %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{% if extremes.most_points %}
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>{{ season.year }} superlatives</h2>
+      <span class="eyebrow">Computed from every game played</span>
+    </div>
+    <div class="panel" style="padding:0;overflow:hidden">
+      <table>
+        <tbody>
+          {% if season.champion %}
+          <tr><td class="strong" style="width:38%">Champion</td>
+              <td><span class="pill pill--gold">🏆 {{ season.champion.name }}</span></td></tr>
+          <tr><td class="strong">Runner-up</td><td>{{ season.runner_up.name|default:"—" }}</td></tr>
+          {% endif %}
+          <tr><td class="strong">Best regular season</td><td>{{ season.best_regular_season.name|default:"—" }}</td></tr>
+          <tr><td class="strong">Most points scored</td>
+              <td>{{ extremes.most_points.owner.name }} <span style="color:var(--text-faint)">· {{ extremes.most_points.points_for|floatformat:1 }}</span></td></tr>
+          <tr><td class="strong">Fewest points scored</td>
+              <td>{{ extremes.fewest_points.owner.name }} <span style="color:var(--text-faint)">· {{ extremes.fewest_points.points_for|floatformat:1 }}</span></td></tr>
+          {% if extremes.high_game %}
+          <tr><td class="strong">Highest single week</td>
+              <td>{{ extremes.high_game.owner.name }} <span style="color:var(--text-faint)">· {{ extremes.high_game.score|floatformat:1 }} in week {{ extremes.high_game.week }}</span></td></tr>
+          {% endif %}
+          {% if extremes.low_game %}
+          <tr><td class="strong">Lowest single week</td>
+              <td>{{ extremes.low_game.owner.name }} <span style="color:var(--text-faint)">· {{ extremes.low_game.score|floatformat:1 }} in week {{ extremes.low_game.week }}</span></td></tr>
+          {% endif %}
+          {% if extremes.blowout %}
+          <tr><td class="strong">Biggest beatdown</td>
+              <td>{{ extremes.blowout.winner.owner.name }} over {{ extremes.blowout.loser.owner.name }}
+                <span style="color:var(--text-faint)">· by {{ extremes.blowout.margin|floatformat:1 }}, week {{ extremes.blowout.week }}</span></td></tr>
+          {% endif %}
+          {% if extremes.nail_biter %}
+          <tr><td class="strong">Closest game</td>
+              <td>{{ extremes.nail_biter.winner.owner.name }} over {{ extremes.nail_biter.loser.owner.name }}
+                <span style="color:var(--text-faint)">· by {{ extremes.nail_biter.margin|floatformat:2 }}, week {{ extremes.nail_biter.week }}</span></td></tr>
+          {% endif %}
+          {% if extremes.unluckiest %}
+          <tr><td class="strong">Most unlucky</td>
+              <td>{{ extremes.unluckiest.owner.name }}
+                <span style="color:var(--text-faint)">· {{ extremes.unluckiest.record }} despite {{ extremes.unluckiest.points_for|floatformat:1 }} points</span></td></tr>
+          {% endif %}
+          {% if season.last_place %}
+          <tr><td class="strong">Wall of shame</td>
+              <td><span class="pill pill--loss">{{ season.last_place.name }}</span></td></tr>
+          {% endif %}
+          {% for a in awards %}
+          <tr><td class="strong">{{ a.category }}</td>
+              <td {% if a.is_quote %}style="font-style:italic;color:var(--text-dim)"{% endif %}>
+                {% if a.recipient %}{{ a.recipient.name }}{% endif %}
+                {% if a.detail %}<span style="color:var(--text-faint)">{% if a.recipient %} · {% endif %}{{ a.detail }}</span>{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if bracket %}
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Playoff bracket</h2>
+      <span class="eyebrow">{{ season.playoff_team_count }} teams · seeds by regular-season finish</span>
+    </div>
+
+    <div class="bracket">
+      {% for round in bracket %}
+      <div class="bracket__round">
+        <div class="bracket__head">
+          <strong>{{ round.name }}</strong>
+          <span class="eyebrow">Week {{ round.week }}</span>
+        </div>
+        <div class="bracket__games">
+          {% for e in round.entries %}
+            {% if e.type == "bye" %}
+              <div class="bye">
+                <span class="game__seed">{{ e.seed|default:"—" }}</span>
+                {{ e.team.owner.name }} — bye
+              </div>
+            {% else %}
+              <div class="game">
+                {% include "leagues/_lineup_modal.html" with entry=e scope="b" %}
+                <div class="game__side game__side--won">
+                  <span class="game__seed">{{ e.winner_seed|default:"—" }}</span>
+                  <span class="game__name">{{ e.winner.owner.name }}</span>
+                  <span class="game__score">{{ e.winner_score|floatformat:1 }}</span>
+                </div>
+                <div class="game__side game__side--lost">
+                  <span class="game__seed">{{ e.loser_seed|default:"—" }}</span>
+                  <span class="game__name">{{ e.loser.owner.name }}</span>
+                  <span class="game__score">{{ e.loser_score|floatformat:1 }}</span>
+                </div>
+              </div>
+
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if season.champion %}
+    <div class="champion-card">
+      <span class="champion-card__trophy">🏆</span>
+      <div>
+        <div class="eyebrow" style="color:var(--accent)">{{ season.year }} Champion</div>
+        <div style="font-size:19px;font-weight:700;margin-top:3px">{{ season.champion.name }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Jump to a season</h2>
+      <a class="eyebrow" href="{% url 'leagues:seasons' %}">Season index →</a>
+    </div>
+    {% include "leagues/_season_nav.html" %}
+  </div>
+</section>
+
+{% if recap or team_recaps %}
+<section>
+  <div class="wrap">
+    <div class="section-head"><h2>Recap</h2><a class="eyebrow" href="{% url 'leagues:recaps_year' season.year %}">All recaps →</a></div>
+    {% if recap %}
+      <div class="prose">{% if recap.headline %}<h2>{{ recap.headline }}</h2>{% endif %}{{ recap.body_markdown|markdown }}</div>
+    {% else %}
+      <div class="empty">No recap written for {{ season.year }} yet.</div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/roster.js' %}"></script>
+<script src="{% static 'js/lineups.js' %}"></script>{% endblock %}

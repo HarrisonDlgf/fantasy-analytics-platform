@@ -1,0 +1,42 @@
+.venv/
+__pycache__/
+*.pyc
+db.*.sqlite3
+staticfiles/
+media/
+.DS_Store
+dist/
+
+# Real league data never belongs in this repo -- only the two demo leagues.
+leagues/config/*.json
+!leagues/config/ridgeline.json
+!leagues/config/nightowl.json
+data/*
+!data/ridgeline/
+!data/nightowl/
+content/
+context/
+*.sqlite3
+# Public NFL data caches for the projection backtest (re-download with fetch_sleeper)
+data/sleeper-cache/
+
+# Secrets: environment files, platform cookies, keys. Only the placeholder example is tracked.
+.env
+.env.*
+!.env.example
+*.env
+*cookie*
+*cookies*
+espn_s2*
+swid*
+*.pem
+*.key
+secrets*.json
+credentials*.json
+
+# AI-assistant files and generated documents. README.md is the only Markdown tracked.
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+*.md
+!README.md

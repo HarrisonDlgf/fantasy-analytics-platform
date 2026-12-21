@@ -1,0 +1,58 @@
+{% extends "base.html" %}{% load league_extras %}
+{% block title %}Season recaps — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Written up, argued over</div>
+    <h1 style="margin-top:10px">Season recaps</h1>
+    <p class="hero__tagline">Written from each season's own numbers — how it turned, who ran it,
+      who collapsed, and how the title was won.</p>
+    <div class="chips" style="margin-top:18px">
+      {% for s in all_seasons %}
+        <a class="chip {% if s.year == season.year %}is-active{% endif %}" href="{% url 'leagues:recaps_year' s.year %}">{{ s.year }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>{{ season.year }} in review</h2>
+      <a class="eyebrow" href="{% url 'leagues:season_detail' season.year %}">Standings & superlatives →</a>
+    </div>
+    {% if season_recap %}
+      <div class="prose">
+        {% if season_recap.headline %}<h2>{{ season_recap.headline }}</h2>{% endif %}
+        {{ season_recap.body_markdown|markdown }}
+      </div>
+    {% else %}
+      <div class="empty">No recap written for {{ season.year }} yet.</div>
+    {% endif %}
+  </div>
+</section>
+
+{% if team_recaps %}
+<section>
+  <div class="wrap">
+    <div class="section-head"><h2>Team by team</h2></div>
+    <div class="grid-2">
+      {% for r in team_recaps %}
+        <div class="panel">
+          <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
+            {% if r.owner.avatar_src %}<img class="avatar" style="width:40px;height:40px" src="{{ r.owner.avatar_src }}" data-initials="{{ r.owner.initials }}" alt="">
+            {% else %}<div class="avatar" style="width:40px;height:40px;font-size:14px">{{ r.owner.initials }}</div>{% endif %}
+            <div>
+              <div class="strong">{{ r.owner.name }}</div>
+              {% if r.headline %}<div class="eyebrow" style="margin-top:2px">{{ r.headline }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="prose" style="font-size:14px">{{ r.body_markdown|markdown }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

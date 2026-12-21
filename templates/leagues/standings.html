@@ -1,0 +1,100 @@
+{% extends "base.html" %}{% load league_extras %}
+{% block title %}Standings & head-to-head — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Every manager vs every manager</div>
+    <h1 style="margin-top:10px">Head-to-head</h1>
+    <p class="hero__tagline">All-time record for each pairing, regular season and playoffs,
+      {{ league.first_season }} to now. Read across the row for that manager's record against
+      each opponent.</p>
+    <div style="margin-top:20px" class="toggle">
+      <a href="{% url 'leagues:standings' %}" class="{% if scope == 'active' %}is-active{% endif %}">{{ league.current_season }} Field</a>
+      <a href="{% url 'leagues:standings_scoped' 'all' %}" class="{% if scope != 'active' %}is-active{% endif %}">All-Time</a>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="matrix-wrap">
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>Manager</th>
+            {% for o in h2h.owners %}
+              <th title="{{ o.name }}"><span class="matrix__vlabel">{{ o.name }}</span></th>
+            {% endfor %}
+            <th class="n" style="min-width:78px">Overall</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for row in h2h.rows %}
+          <tr>
+            <th>
+              <a href="{% url 'leagues:manager_detail' row.owner.pk %}">{{ row.owner.name }}</a>
+              {% if not row.owner.is_active %}<span class="tag-alum">Alum</span>{% endif %}
+            </th>
+            {% for c in row.cells %}
+              {% if c.self %}
+                <td class="self">—</td>
+              {% elif not c.played %}
+                <td class="empty">·</td>
+              {% else %}
+                <td style="background: color-mix(in srgb, var({{ c.shade_var }}) {{ c.shade_pct }}%, transparent)"
+                    title="{{ row.owner.name }} vs {{ c.opponent.name }}: {{ c.label }} in {{ c.played }} games">{{ c.label }}</td>
+              {% endif %}
+            {% endfor %}
+            <td class="n strong">{{ row.wins }}-{{ row.losses }}{% if row.ties %}-{{ row.ties }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="legend">
+      <span>Losing record</span>
+      <span class="legend__scale">
+        <i style="background:color-mix(in srgb, var(--diverge-low) 52%, transparent)"></i>
+        <i style="background:color-mix(in srgb, var(--diverge-low) 30%, transparent)"></i>
+        <i style="background:var(--diverge-mid)"></i>
+        <i style="background:color-mix(in srgb, var(--diverge-high) 30%, transparent)"></i>
+        <i style="background:color-mix(in srgb, var(--diverge-high) 52%, transparent)"></i>
+      </span>
+      <span>Winning record</span>
+      <span style="color:var(--text-faint);margin-left:8px">Shading is damped for short series; every cell shows its raw W–L.</span>
+    </div>
+  </div>
+</section>
+
+{% if divisions %}
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>{{ league.current_season }} standings</h2>
+      <span class="eyebrow">{{ current_season.divisions|length }} divisions</span>
+    </div>
+    <div class="grid-3">
+      {% for d in divisions %}
+      <div class="division">
+        <div class="division__head">
+          <span class="division__dot" style="background:{{ d.name|division_color:current_season.divisions }}"></span>
+          {{ d.name }}
+        </div>
+        {% for t in d.teams %}
+        <div class="division__row">
+          <div>
+            <div class="strong" style="font-size:13.5px">{{ t.owner.name }}</div>
+            <div class="division__team">{{ t.team_name }}</div>
+          </div>
+          <span class="division__rec">{% if t.wins or t.losses %}{{ t.record }}{% else %}<span style="color:var(--text-faint)">—</span>{% endif %}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

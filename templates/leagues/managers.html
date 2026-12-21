@@ -1,0 +1,133 @@
+{% extends "base.html" %}{% load league_extras %}
+{% block title %}{{ league.current_season }} Managers — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">The field</div>
+    <h1 style="margin-top:10px">{{ league.current_season }} Managers</h1>
+    <p class="hero__tagline">{{ cards|length }} teams, four divisions. Trophy cases and career
+      numbers span every season back to {{ league.first_season }}.</p>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="cards">
+      {% for c in cards %}
+      <article class="card">
+        <div class="card__head">
+          {% if c.owner.avatar_src %}
+            <img class="avatar" src="{{ c.owner.avatar_src }}" data-initials="{{ c.owner.initials }}" alt="" loading="lazy">
+          {% else %}
+            <div class="avatar">{{ c.owner.initials }}</div>
+          {% endif %}
+          <div>
+            <div class="card__name"><a href="{% url 'leagues:manager_detail' c.owner.pk %}">{{ c.owner.name }}</a></div>
+            <div class="card__team">{{ c.owner.current_team_name }}</div>
+            {% if c.owner.tagline %}<div class="eyebrow" style="margin-top:5px">{{ c.owner.tagline }}</div>{% endif %}
+          </div>
+        </div>
+
+        <div class="trophy-case">
+          <div class="eyebrow trophy-case__label">Trophy case</div>
+          <div class="trophy-case__row">
+            {% for y in c.record.title_years %}<span class="pill pill--gold">🏆 {{ y }}</span>{% endfor %}
+            {% for y in c.record.division_title_years %}<span class="pill pill--div">DIV {{ y }}</span>{% endfor %}
+            {% for y in c.record.regular_title_years %}<span class="pill pill--reg">1st {{ y }}</span>{% endfor %}
+            {% if not c.record.title_years and not c.record.division_title_years %}
+              <span class="trophy-case__empty">
+                {% if c.record.seasons %}Still chasing the first one.{% else %}Nothing to show yet.{% endif %}</span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if c.owner.bio %}<p class="card__bio">{{ c.owner.bio }}</p>{% endif %}
+
+        {% if not c.record.seasons %}
+          <div class="statlist" style="grid-template-columns:1fr">
+            <div class="statlist__row" style="border-bottom:0">
+              <span class="statlist__k">Status</span>
+              <span class="statlist__v">First season — no completed year yet</span>
+            </div>
+          </div>
+        {% else %}
+        <div class="statlist">
+          <div class="statlist__row"><span class="statlist__k">Since</span><span class="statlist__v">{{ c.record.first_year }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">Seasons</span><span class="statlist__v">{{ c.record.seasons }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">All-time</span><span class="statlist__v">{{ c.record.record }} <span style="color:var(--text-faint)">({{ c.record.win_pct }}%)</span></span></div>
+          <div class="statlist__row"><span class="statlist__k">Playoff berths</span><span class="statlist__v">{{ c.record.playoff_appearances }}<span style="color:var(--text-faint)">/{{ c.record.seasons }}</span></span></div>
+          <div class="statlist__row">
+            <span class="statlist__k">Playoff record<span class="info" tabindex="0" role="note" aria-label="Championship bracket only. Consolation bracket: {{ c.record.consolation_record }}"><span class="info__icon" aria-hidden="true">i</span><span class="info__bubble">Championship bracket only.{% if c.record.has_consolation %}<br>Consolation bracket: <b>{{ c.record.consolation_record }}</b>{% else %}<br>No consolation games.{% endif %}</span></span></span>
+            <span class="statlist__v">{{ c.record.playoff_record }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">Titles</span><span class="statlist__v">{{ c.record.titles }}</span></div>
+          {% if has_divisions %}<div class="statlist__row"><span class="statlist__k">Division titles</span><span class="statlist__v">{{ c.record.division_titles }}</span></div>{% endif %}
+          <div class="statlist__row"><span class="statlist__k">Regular-season 1st</span><span class="statlist__v">{{ c.record.regular_titles }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">Points titles</span><span class="statlist__v">{{ c.record.points_titles }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">Top 3 finishes</span><span class="statlist__v">{{ c.record.top3 }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">Points / game</span><span class="statlist__v">{{ c.record.ppg }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">Avg finish</span><span class="statlist__v">{{ c.record.avg_finish }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">Best finish</span><span class="statlist__v">{{ c.record.best_finish|ordinal_suffix }}</span></div>
+          <div class="statlist__row"><span class="statlist__k">Top game</span><span class="statlist__v">{% if c.profile.top_game %}{{ c.profile.top_game.score|floatformat:1 }}{% else %}—{% endif %}</span></div>
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>The {{ league.current_season }} field</h2>
+      <span class="eyebrow">Division alignment</span>
+    </div>
+    <div class="grid-3">
+      {% for d in divisions %}
+      <div class="division">
+        <div class="division__head">
+          <span class="division__dot" style="background:{{ d.name|division_color:current_season.divisions }}"></span>
+          {{ d.name }}
+        </div>
+        {% for t in d.teams %}
+        <div class="division__row">
+          <div>
+            <div class="strong" style="font-size:13.5px">{{ t.owner.name }}</div>
+            <div class="division__team">{{ t.team_name }}</div>
+          </div>
+          {% if t.wins or t.losses %}<span class="division__rec">{{ t.record }}</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if alumni %}
+<section>
+  <div class="wrap">
+    <div class="section-head"><h2>Alumni</h2><span class="eyebrow">Managers no longer in the league</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Manager</th><th class="n">Years</th><th class="n">Seasons</th><th class="n">Record</th><th class="n">Win %</th><th class="n">Playoffs</th><th class="n">Titles</th></tr></thead>
+        <tbody>
+        {% for a in alumni %}
+          <tr>
+            <td class="strong"><a href="{% url 'leagues:manager_detail' a.owner.pk %}">{{ a.owner.name }}</a></td>
+            <td class="n" style="color:var(--text-dim)">{{ a.record.span }}</td>
+            <td class="n">{{ a.record.seasons }}</td>
+            <td class="n">{{ a.record.record }}</td>
+            <td class="n">{{ a.record.win_pct }}</td>
+            <td class="n">{{ a.record.playoff_appearances }}</td>
+            <td class="n">{% if a.record.titles %}<span class="pill pill--gold">{{ a.record.titles }}</span>{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

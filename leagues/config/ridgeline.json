@@ -1,0 +1,116 @@
+{
+  "slug": "ridgeline",
+  "name": "Ridgeline Football League",
+  "short_name": "RFL",
+  "tagline": "Every season since 2013, every manager renamed.",
+  "provider": "espn",
+  "external_id": "0",
+  "first_season": 2013,
+  "last_season": 2025,
+  "current_season": 2026,
+  "former_names": {},
+  "theme": {
+    "accent": "#d9a441",
+    "accent_soft": "#f0c874",
+    "accent_ink": "#171003",
+    "surface": "#111417",
+    "surface_raised": "#171b20",
+    "surface_sunken": "#0b0d0f",
+    "hairline": "#252b31",
+    "text": "#eef1f3",
+    "text_dim": "#9aa5ae",
+    "text_faint": "#6b757d",
+    "positive": "#2ba476",
+    "negative": "#d45549",
+    "diverge_high": "#3e8fd8",
+    "diverge_low": "#d2703a",
+    "diverge_mid": "#39414a",
+    "cat_1": "#b08430",
+    "cat_2": "#5195e8",
+    "cat_3": "#2fa87a",
+    "cat_4": "#a972dd"
+  },
+  "identity": {
+    "_comment": "Demo league: every person, handle and uid here is fictional.",
+    "merge_groups": [
+      [
+        "{738A06E8-B260-34A7-E659-2D4308D157FA}",
+        "{A4389ECC-0ADA-3F6D-BA1C-50884ADFFA01}"
+      ],
+      [
+        "{030B2B96-4743-AF32-C893-BFF37BEB222F}",
+        "{91CC5324-CA89-1659-99B4-C60FDB505A45}"
+      ],
+      [
+        "{577F6B5D-DEB6-9EF2-6632-B5356D6D0489}",
+        "{BC0FE8BF-4347-BEC1-A82E-EB3891212E3C}"
+      ],
+      [
+        "{3B8C9B1D-09A9-39DA-0A61-353314B90D4B}",
+        "{74CB78A6-BBEE-F965-D4F0-BD1529B84306}",
+        "{DCC7D745-0C84-7008-FD8A-42518AA107F1}"
+      ],
+      [
+        "{57F1B7CE-2710-DC2E-5575-6AC85E20B247}",
+        "{F4A5F340-C2FD-AB20-873C-795900A5E37F}"
+      ],
+      [
+        "{A530669C-7A53-7C4A-C69C-8BE7591695D4}",
+        "{ECF191A9-D79B-BC70-DDCB-7CB03765FCF5}"
+      ],
+      [
+        "{4EE3D420-ED2E-F1EF-B31D-5D287D3B5049}",
+        "{8D37B2D2-8AD9-75D8-18E9-D86E5B989370}"
+      ],
+      [
+        "{E61D9485-C12E-DFE4-0934-D68E46A59036}",
+        "{EC2BC20B-2876-A829-327E-B454683C8FB6}"
+      ]
+    ],
+    "never_merge": [],
+    "name_overrides": {},
+    "exclude_uids": [],
+    "roster_owners": {
+      "2016:13": "{61858B28-5163-E1BE-16F1-925286091F82}"
+    }
+  },
+  "site_title": "Ridgeline Football League (demo)",
+  "share_description": "Ridgeline Football League: a demo league with every manager renamed.",
+  "site_url": "",
+  "demo": true,
+  "roster_weeks": "all",
+  "rulebook_label": "Read the full rulebook",
+  "rules": {
+    "playoff_teams": 7
+  },
+  "rivalry": {
+    "week": 13,
+    "from_season": 2025,
+    "pairs": [
+      [
+        "Otis Yardley",
+        "Cameron Merriweather"
+      ],
+      [
+        "Dakota Takahashi",
+        "Tatum Eastwick"
+      ],
+      [
+        "Yannick Sandoval",
+        "Beck Abernathy"
+      ],
+      [
+        "Gustavo Zamora",
+        "Kendall Jankowski"
+      ],
+      [
+        "Desmond Marchetti",
+        "Tobias Forsythe"
+      ],
+      [
+        "Vaughn Kensington",
+        "Yusuf Northcott"
+      ]
+    ]
+  }
+}

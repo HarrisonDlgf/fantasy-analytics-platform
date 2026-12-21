@@ -1,0 +1,23 @@
+{% comment %}One week's lineup. `rows` is a list of RosterSpot.{% endcomment %}
+<table class="roster__table">
+  <thead><tr>
+    <th>Slot</th><th>Player</th>
+    {% if roster_has_projections %}<th class="n">Proj</th>{% endif %}
+    {% if roster_has_points %}<th class="n">{% if roster_has_projections %}Actual{% else %}Points{% endif %}</th>{% endif %}
+    {% if roster_has_projections %}<th class="n">+/−</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for p in rows %}
+    <tr class="{% if not p.is_starter %}roster__bench{% endif %}">
+      <td class="roster__slot">{{ p.slot }}</td>
+      <td>{{ p.player_name }}{% if p.pro_team %} <span style="color:var(--text-faint);font-size:11px">{{ p.pro_team }}</span>{% endif %}</td>
+      {% if roster_has_projections %}<td class="n" style="color:var(--text-faint)">{{ p.projected|floatformat:1 }}</td>{% endif %}
+      {% if roster_has_points %}<td class="n strong">{{ p.points|floatformat:1 }}</td>{% endif %}
+      {% if roster_has_projections %}
+        <td class="n" style="color:{% if p.delta >= 0 %}var(--positive){% else %}var(--negative){% endif %}">
+          {% if p.delta >= 0 %}+{% endif %}{{ p.delta|floatformat:1 }}</td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>

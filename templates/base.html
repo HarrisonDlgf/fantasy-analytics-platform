@@ -1,0 +1,92 @@
+{% load static league_extras %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ league_cfg.site_title|default:league.name }}{% endblock %}</title>
+<meta name="description" content="{{ league_cfg.share_description|default:league_cfg.tagline }}">
+<meta name="color-scheme" content="dark">
+{% comment %}Theme tokens come from the league's config file, so a second league
+is a different palette rather than a different stylesheet.{% endcomment %}
+<style>:root {
+{{ theme_css }}
+}</style>
+<link rel="stylesheet" href="{% static 'css/site.css' %}">
+{% comment %}iOS won't take an SVG data URI for a home-screen icon and messaging
+apps won't render one as a link preview, so real PNGs are generated per league
+by `manage.py make_icons`. The SVG stays as the crisp desktop-tab favicon.{% endcomment %}
+{% favicon as icon %}
+<link rel="icon" type="image/svg+xml" href="{{ icon }}">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static icons.favicon %}">
+<link rel="apple-touch-icon" sizes="180x180" href="{% static icons.apple %}">
+<meta name="theme-color" content="{{ league_cfg.theme.surface|default:'#111417' }}">
+<meta name="apple-mobile-web-app-title" content="{{ league_cfg.short_name|default:league.name }}">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ league_cfg.site_title|default:league.name }}">
+<meta property="og:title" content="{% block og_title %}{{ league_cfg.site_title|default:league.name }}{% endblock %}">
+<meta property="og:description" content="{{ league_cfg.share_description|default:league_cfg.tagline }}">
+<meta property="og:image" content="{{ site_origin }}{% static icons.og %}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ league_cfg.site_title|default:league.name }}">
+<meta name="twitter:description" content="{{ league_cfg.share_description|default:league_cfg.tagline }}">
+<meta name="twitter:image" content="{{ site_origin }}{% static icons.og %}">
+</head>
+<body{% if season %} data-season="{{ season.year }}"{% endif %}>
+
+<header class="masthead">
+  <div class="wrap masthead__bar">
+    <a class="wordmark" href="{% url 'leagues:home' %}">
+      <span class="wordmark__name">{{ league.name }}</span>
+      <span class="wordmark__tags">
+        <span class="wordmark__tag">EST. {{ league.first_season }}</span>
+        {% if league_cfg.formerly %}
+          <span class="wordmark__tag wordmark__tag--muted">Formerly {{ league_cfg.formerly }}</span>
+        {% endif %}
+      </span>
+    </a>
+    <nav class="nav">
+      <a href="{% url 'leagues:home' %}" class="{% nav_active 'home' %}">Home</a>
+      <a href="{% url 'leagues:managers' %}" class="{% nav_active 'managers' 'manager_detail' %}">Managers</a>
+      <a href="{% url 'leagues:records' %}" class="{% nav_active 'records' %}">Records</a>
+      <a href="{% url 'leagues:standings' %}" class="{% nav_active 'standings' %}">Standings</a>
+      <a href="{% url 'leagues:seasons' %}" class="{% nav_active 'seasons' 'season_detail' %}">Seasons</a>
+      <a href="{% url 'leagues:recaps' %}" class="{% nav_active 'recaps' %}">Recaps</a>
+      <a href="{% url 'leagues:rivalries' %}" class="{% nav_active 'rivalries' %}">Rivalries</a>
+      <a href="{% url 'leagues:rules' %}" class="{% nav_active 'rules' %}">Rules</a>
+    </nav>
+  </div>
+</header>
+
+{% if banners %}
+<div class="banners">
+  <div class="banners__inner">
+    {% for season in banners %}
+      <a class="banner" data-year="{{ season.year }}"
+         href="{% url 'leagues:season_detail' season.year %}"
+         title="{{ season.year }} champion: {{ season.champion.name }}">
+        <span class="banner__year">🏆 {{ season.year }}</span>
+        <span class="banner__who">{{ season.champion.name }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<main>{% block content %}{% endblock %}</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div>{{ league.name }} · {{ league.first_season }}–{{ league.current_season|default:league.last_season }} ·
+      {{ totals.seasons }} completed seasons, {{ totals.matchups }} games on record.</div>
+    <div style="margin-top:6px">Records computed from {{ league.provider|upper }} league data.</div>
+  </div>
+</footer>
+
+<script src="{% static 'js/avatars.js' %}"></script>
+<script src="{% static 'js/season-nav.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

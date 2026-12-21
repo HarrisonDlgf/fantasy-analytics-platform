@@ -1,0 +1,101 @@
+{% extends "base.html" %}{% load league_extras static %}
+{% block title %}{{ season.year }} draft — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">{{ season.league_name }}</div>
+    <h1 style="margin-top:10px">{{ season.year }} draft</h1>
+    <div class="chips" style="margin-top:16px">
+      <a class="chip" href="{% url 'leagues:season_detail' season.year %}">← {{ season.year }} season</a>
+      {% if board %}
+        <span class="chip">{{ board.total }} picks</span>
+        <span class="chip">{{ board.rounds|length }} round{{ board.rounds|length|pluralize }}</span>
+        {% if board.type %}<span class="chip">{{ board.type|title }}</span>{% endif %}
+        {% if board.is_rookie_draft %}<span class="chip chip--gold">Rookie draft</span>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    {% if not board %}
+      <div class="empty">No draft on record for {{ season.year }}.</div>
+    {% else %}
+      <div class="section-head">
+        <h2>The board</h2>
+        <span class="eyebrow">
+          {% if not board.team_aligned %}Columns are draft slots — picks were traded, so one manager can hold several in a round
+          {% elif board.is_rookie_draft %}Rookie picks only — dynasty rosters carry over
+          {% else %}Every pick, in order{% endif %}
+        </span>
+      </div>
+
+      {% if board.legend %}
+      <div class="legend" style="margin:0 0 14px;flex-wrap:wrap">
+        {% for item in board.legend %}
+          <span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px">
+            <span style="width:9px;height:9px;border-radius:2px;background:var({{ item.var }})"></span>
+            <span style="font-size:12px;color:var(--text-dim)">{{ item.label }}</span>
+          </span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="board-wrap">
+        <table class="board">
+          <thead>
+            <tr>
+              <th class="board__rnd"></th>
+              {% if board.team_aligned %}
+                {% for t in board.columns %}
+                  <th><a href="{% url 'leagues:manager_detail' t.owner.pk %}">{{ t.owner.name }}</a>
+                    <span class="board__team">{{ t.team_name }}</span></th>
+                {% endfor %}
+              {% else %}
+                {% for n in board.slot_numbers %}
+                  <th>Pick {{ n }}<span class="board__team">slot</span></th>
+                {% endfor %}
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in board.rounds %}
+            <tr>
+              <th class="board__rnd">{{ r.number }}{% if r.reversed %}<span title="Snake round — picks ran in reverse">↩</span>{% endif %}</th>
+              {% for cell in r.cells %}
+                <td>
+                  {% if cell %}
+                    <div class="pick" style="--pos:{{ cell.position|position_color }}">
+                      <span class="pick__top">
+                        <span class="pick__no">{{ cell.round_num }}.{{ cell.slot }}</span>
+                        {% if cell.position %}<span class="pick__pos">{{ cell.position }}</span>{% endif %}
+                        {% if cell.is_keeper %}<span class="pick__pos" title="Keeper">K</span>{% endif %}
+                      </span>
+                      <span class="pick__name">{{ cell.player_name }}</span>
+                      {% if not board.team_aligned %}
+                        <span class="pick__meta"><a href="{% url 'leagues:manager_detail' cell.team_season.owner.pk %}"
+                          style="color:inherit">{{ cell.team_season.owner.name }}</a></span>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head"><h2>Jump to a season</h2>
+      <a class="eyebrow" href="{% url 'leagues:seasons' %}">Season index →</a></div>
+    {% include "leagues/_season_nav.html" %}
+  </div>
+</section>
+{% endblock %}

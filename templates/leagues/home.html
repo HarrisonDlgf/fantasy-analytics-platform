@@ -1,0 +1,155 @@
+{% extends "base.html" %}{% load league_extras humanize static %}
+{% block title %}{{ league_cfg.site_title|default:league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Est. {{ league.first_season }} · {{ totals.seasons }} seasons on record</div>
+    <h1 style="margin-top:10px">{{ league.name }}</h1>
+    <p class="hero__tagline">{{ league.tagline }}</p>
+
+    <div class="tiles">
+      <div class="tile">
+        <div class="tile__value num">{{ totals.seasons }}</div>
+        <div class="tile__label eyebrow">Seasons</div>
+      </div>
+      <div class="tile">
+        <div class="tile__value num">{{ totals.managers }}</div>
+        <div class="tile__label eyebrow">Managers all-time</div>
+      </div>
+      <div class="tile">
+        <div class="tile__value num">{{ totals.matchups|intcomma }}</div>
+        <div class="tile__label eyebrow">Games played</div>
+      </div>
+      <div class="tile">
+        <div class="tile__value num">{{ totals.points|floatformat:0|intcomma }}</div>
+        <div class="tile__label eyebrow">Points scored</div>
+      </div>
+      {% if latest %}
+      <div class="tile">
+        <div class="tile__value tile__value--name">{{ latest.champion.name }}</div>
+        <div class="tile__label eyebrow">{{ latest.year }} champion</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="grid-2">
+      <div>
+        <div class="section-head">
+          <h2>Dynasty board</h2>
+          <span class="eyebrow">{{ league.current_season }} field</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th></th><th>Manager</th><th class="n">Titles</th><th class="n">Playoffs</th><th class="n">Record</th><th class="n">Win %</th>
+            </tr></thead>
+            <tbody>
+            {% for r in leaderboard %}
+              <tr>
+                <td class="rank">{{ forloop.counter }}</td>
+                <td class="strong"><a href="{% url 'leagues:manager_detail' r.owner.pk %}">{{ r.owner.name }}</a></td>
+                <td class="n">{% if r.titles %}<span class="pill pill--gold">{{ r.titles }}</span>{% else %}<span style="color:var(--text-faint)">—</span>{% endif %}</td>
+                <td class="n">{{ r.playoff_appearances }}<span style="color:var(--text-faint)">/{{ r.seasons }}</span></td>
+                <td class="n">{{ r.record }}</td>
+                <td class="n">{{ r.win_pct }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-head">
+          <h2>{{ latest.year }} final</h2>
+          <a class="eyebrow" href="{% url 'leagues:season_detail' latest.year %}">Full season →</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th></th><th>Team</th><th>Manager</th><th class="n">Record</th></tr></thead>
+            <tbody>
+            {% for t in latest_standings %}
+              <tr class="{% if forloop.first %}row-champ{% endif %}">
+                <td class="rank">{{ t.final_standing }}</td>
+                <td class="strong">{{ t.team_name }}</td>
+                <td style="color:var(--text-dim)">{{ t.owner.name }}</td>
+                <td class="n">{{ t.record }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head"><h2>The record book</h2><span class="eyebrow">All-time single games</span></div>
+    <div class="grid-3">
+      <div class="panel">
+        <div class="eyebrow" style="color:var(--accent)">Highest scores</div>
+        {% for s in records.high_scores %}
+          <div class="statlist__row">
+            <span><span class="strong">{{ s.owner.name }}</span>
+              <span style="color:var(--text-faint);font-size:11.5px"> · {{ s.year }} wk {{ s.week }}</span></span>
+            <span class="statlist__v">{{ s.score|floatformat:1 }}{% include "leagues/_lineup_modal.html" with entry=s scope="r" %}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="panel">
+        <div class="eyebrow" style="color:var(--accent)">Biggest blowouts</div>
+        {% for g in records.blowouts %}
+          <div class="statlist__row">
+            <span><span class="strong">{{ g.winner.owner.name }}</span>
+              <span style="color:var(--text-faint);font-size:11.5px"> over {{ g.loser.owner.name }} · {{ g.year }}</span></span>
+            <span class="statlist__v">+{{ g.margin|floatformat:1 }}{% include "leagues/_lineup_modal.html" with entry=g scope="r" %}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="panel">
+        <div class="eyebrow" style="color:var(--accent)">Closest calls</div>
+        {% for g in records.nail_biters %}
+          <div class="statlist__row">
+            <span><span class="strong">{{ g.winner.owner.name }}</span>
+              <span style="color:var(--text-faint);font-size:11.5px"> over {{ g.loser.owner.name }} · {{ g.year }}</span></span>
+            <span class="statlist__v">{{ g.margin|floatformat:2 }}{% include "leagues/_lineup_modal.html" with entry=g scope="r" %}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head"><h2>Every season</h2><a class="eyebrow" href="{% url 'leagues:seasons' %}">Season index →</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Year</th><th>Champion</th><th>Runner-up</th><th>Wall of shame</th><th class="n">Teams</th>
+        </tr></thead>
+        <tbody>
+        {% for s in seasons %}
+          <tr>
+            <td class="strong num"><a href="{% url 'leagues:season_detail' s.year %}">{{ s.year }}</a></td>
+            <td><span class="pill pill--gold">🏆 {{ s.champion.name }}</span></td>
+            <td style="color:var(--text-dim)">{{ s.runner_up.name|default:"—" }}</td>
+            <td style="color:var(--text-dim)">{{ s.last_place.name|default:"—" }}</td>
+            <td class="n">{{ s.team_count }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/lineups.js' %}"></script>{% endblock %}
