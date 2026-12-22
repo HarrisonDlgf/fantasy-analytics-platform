@@ -1,0 +1,125 @@
+{% extends "base.html" %}{% load league_extras static %}
+{% block title %}{{ season.year }} odds &amp; luck — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">{{ season.league_name }}</div>
+    <h1 style="margin-top:10px">{{ season.year }} odds &amp; luck</h1>
+    <div class="chips" style="margin-top:16px">
+      <a class="chip" href="{% url 'leagues:season_detail' season.year %}">← {{ season.year }} season</a>
+      {% if prev %}<a class="chip" href="{% url 'leagues:season_odds' prev.year %}">← {{ prev.year }} odds</a>{% endif %}
+      {% if next %}<a class="chip" href="{% url 'leagues:season_odds' next.year %}">{{ next.year }} odds →</a>{% endif %}
+      {% if odds %}<span class="chip">{{ odds.sims_label }} simulations per week</span>{% endif %}
+      <a class="chip chip--gold" href="{% url 'leagues:models' %}">How the models work →</a>
+    </div>
+  </div>
+</div>
+
+{% if not odds %}
+<section><div class="wrap"><div class="empty">Odds are only computed for completed seasons.</div></div></section>
+{% else %}
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>How the playoff race unfolded</h2>
+      <span class="eyebrow">Playoff odds after each week · {{ odds.playoff_teams }} of {{ odds.rows|length }} make it</span>
+    </div>
+    <p class="model-note">
+      Each column is the whole season re-simulated from that point, using only the results known at the time.
+      Rows are in final seeding order; the last column shows each team's title odds entering the bracket.
+    </p>
+    <div class="matrix-wrap">
+      <table class="matrix odds">
+        <thead>
+          <tr>
+            <th>Manager</th>
+            {% for w in odds.weeks %}<th>{% if w == 0 %}Pre{% else %}W{{ w }}{% endif %}</th>{% endfor %}
+            <th class="odds__title">Title</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in odds.rows %}
+          <tr class="{% if r.made %}odds__made{% endif %}">
+            <th>
+              <a href="{% url 'leagues:manager_detail' r.owner.pk %}">{{ r.owner.name }}</a>
+              {% if r.champion %}<span title="Champion">🏆</span>{% endif %}
+              <span class="odds__seed">#{{ r.team.regular_standing }}</span>
+            </th>
+            {% for c in r.cells %}
+              <td style="background: color-mix(in srgb, var({{ c.shade_var }}) {{ c.shade_pct }}%, transparent)"
+                  title="{{ r.owner.name }} after {% if c.week == 0 %}no games{% else %}week {{ c.week }}{% endif %}: {{ c.pct }}% to make the playoffs">{{ c.pct }}</td>
+            {% endfor %}
+            <td class="odds__title">{% if r.made %}{{ r.title }}%{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="legend">
+      <span>Playoff odds, %</span>
+      <span class="odds__ramp" aria-hidden="true"></span>
+      <span>0 → 100</span>
+      <span style="margin-left:auto">Bold rows made the playoffs</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Biggest swings</h2>
+      <span class="eyebrow">The single games that moved playoff odds the most</span>
+    </div>
+    <div class="swings">
+      {% for s in odds.swings %}
+      <div class="swing">
+        <div class="swing__delta {% if s.delta > 0 %}is-up{% else %}is-down{% endif %}" title="Playoff odds before and after the game">{{ s.before }}→{{ s.after }}%</div>
+        <div class="swing__who"><a href="{% url 'leagues:manager_detail' s.owner.pk %}">{{ s.owner.name }}</a></div>
+        <div class="swing__what">
+          Week {{ s.week }}: {% if s.won %}beat{% else %}lost to{% endif %} {{ s.opponent.name }}
+          <span class="num">{{ s.score|floatformat:1 }}–{{ s.opp_score|floatformat:1 }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if luck %}
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Luck</h2>
+      <span class="eyebrow">Actual wins against what the scores deserved</span>
+    </div>
+    <p class="model-note">
+      <strong>Expected wins</strong> plays every team against the whole league every week (all-play), so a team that
+      outscored 9 of 11 rivals banks 0.82 wins. <strong>Other schedules</strong> replays the season with each team's
+      real scores against every other team's schedule.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Manager</th><th class="n">Wins</th><th class="n">Expected</th><th class="n">Luck</th>
+          <th class="n">Wins on other schedules</th><th class="n">Schedule rank</th>
+        </tr></thead>
+        <tbody>
+          {% for r in luck %}
+          <tr>
+            <td class="strong"><a href="{% url 'leagues:manager_detail' r.owner.pk %}">{{ r.owner.name }}</a></td>
+            <td class="n">{{ r.wins|floatformat:"-1" }}</td>
+            <td class="n">{{ r.expected|floatformat:1 }}</td>
+            <td class="n {% if r.luck > 0 %}pos{% elif r.luck < 0 %}neg{% endif %}">{% if r.luck > 0 %}+{% endif %}{{ r.luck|floatformat:1 }}</td>
+            <td class="n">{{ r.schedule_min|floatformat:"-1" }}–{{ r.schedule_max|floatformat:"-1" }}</td>
+            <td class="n" title="1 = the real schedule was the kindest of the {{ r.schedules }}">{{ r.schedule_rank }} of {{ r.schedules }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

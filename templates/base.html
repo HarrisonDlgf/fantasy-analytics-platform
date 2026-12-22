@@ -55,6 +55,7 @@ by `manage.py make_icons`. The SVG stays as the crisp desktop-tab favicon.{% end
       <a href="{% url 'leagues:seasons' %}" class="{% nav_active 'seasons' 'season_detail' %}">Seasons</a>
       <a href="{% url 'leagues:recaps' %}" class="{% nav_active 'recaps' %}">Recaps</a>
       <a href="{% url 'leagues:rivalries' %}" class="{% nav_active 'rivalries' %}">Rivalries</a>
+      <a href="{% url 'leagues:models' %}" class="{% nav_active 'models' 'season_odds' %}">Models</a>
       <a href="{% url 'leagues:rules' %}" class="{% nav_active 'rules' %}">Rules</a>
     </nav>
   </div>
@@ -82,6 +83,7 @@ by `manage.py make_icons`. The SVG stays as the crisp desktop-tab favicon.{% end
     <div>{{ league.name }} · {{ league.first_season }}–{{ league.current_season|default:league.last_season }} ·
       {{ totals.seasons }} completed seasons, {{ totals.matchups }} games on record.</div>
     <div style="margin-top:6px">Records computed from {{ league.provider|upper }} league data.</div>
+    {% if league_cfg.demo %}<div style="margin-top:6px">Demo league: built from a real league's results, with every manager, team and handle renamed.</div>{% endif %}
   </div>
 </footer>
 

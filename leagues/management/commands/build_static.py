@@ -113,6 +113,7 @@ class Command(BaseCommand):
             reverse("leagues:recaps"),
             reverse("leagues:rivalries"),
             reverse("leagues:rules"),
+            reverse("leagues:models"),
         ]
         urls += [
             reverse("leagues:manager_detail", args=[o.pk])
@@ -125,6 +126,10 @@ class Command(BaseCommand):
         urls += [
             reverse("leagues:recaps_year", args=[s.year])
             for s in Season.objects.filter(league=league, is_complete=True)
+        ]
+        urls += [
+            reverse("leagues:season_odds", args=[s.year])
+            for s in Season.objects.filter(league=league, is_complete=True).exclude(reg_season_weeks=0)
         ]
         urls += [
             reverse("leagues:draft", args=[s.year])

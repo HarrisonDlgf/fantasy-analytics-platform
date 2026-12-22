@@ -903,11 +903,17 @@ td.n, th.n { text-align: right; font-family: var(--font-num); font-variant-numer
   font-family: inherit;
 }
 
+/* Nine nav links stop fitting beside the wordmark around 1100px, and the nav
+   scrolls with its scrollbar hidden, so wrap it onto its own row first. */
+@media (max-width: 1120px) {
+  /* padding-block, not padding: the bar is also a .wrap and keeps its side gutters. */
+  .masthead__bar { height: auto; flex-wrap: wrap; padding-block: 10px; gap: 10px; }
+  .nav { margin-left: 0; width: 100%; }
+}
+
 @media (max-width: 720px) {
   .cards { grid-template-columns: 1fr; }
   .statlist { grid-template-columns: 1fr; }
-  .masthead__bar { height: auto; flex-wrap: wrap; padding: 10px 0; gap: 10px; }
-  .nav { margin-left: 0; width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1121,3 +1127,68 @@ td.n, th.n { text-align: right; font-family: var(--font-num); font-variant-numer
   padding-top: 9px;
   border-top: 1px solid var(--hairline);
 }
+
+/* -- models: odds heatmap, swings, method notes ---------------------------- */
+
+/* One hue for magnitude (playoff odds), never a rainbow; every cell also
+   carries its number, so the color is never the only encoding. */
+.odds thead th { min-width: 40px; }
+.odds thead th:first-child { min-width: 190px; }
+.odds td { min-width: 40px; padding: 7px 4px; font-size: 12px; }
+.odds tbody tr:not(.odds__made) th a { color: var(--text-dim); font-weight: 500; }
+.odds__seed { margin-left: 6px; font-family: var(--font-num); font-size: 11px; color: var(--text-faint); font-weight: 500; }
+.odds td.odds__title, .odds th.odds__title {
+  min-width: 64px;
+  border-left: 2px solid var(--hairline);
+  color: var(--accent);
+  font-weight: 650;
+}
+.odds__ramp {
+  display: inline-block;
+  width: 120px;
+  height: 10px;
+  border-radius: 3px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--diverge-high) 5%, transparent),
+    color-mix(in srgb, var(--diverge-high) 72%, transparent));
+  border: 1px solid var(--hairline);
+}
+.model-note { max-width: 78ch; margin: -4px 0 16px; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
+.model-note strong { color: var(--text); }
+td.pos { color: var(--positive); }
+td.neg { color: var(--negative); }
+
+.swings { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.swing {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+}
+.swing__delta { grid-row: span 2; align-self: center; font-family: var(--font-num); font-size: 18px; font-weight: 700; white-space: nowrap; }
+.swing__delta.is-up { color: var(--positive); }
+.swing__delta.is-down { color: var(--negative); }
+.swing__who { grid-column: 1; grid-row: 1; font-weight: 650; }
+.swing__what { grid-column: 1; grid-row: 2; color: var(--text-dim); font-size: 13px; }
+.swing__odds { grid-column: 1 / -1; color: var(--text-faint); font-size: 12px; }
+
+.models-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 8px; }
+.model-card {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  padding: 16px 18px;
+}
+.model-card h3 { margin: 0 0 6px; font-size: 15px; }
+.model-card p { margin: 0; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.model-card a { color: var(--accent); }
+td.best { color: var(--accent); font-weight: 700; }
+.bar-cell { position: relative; }
+.bar-cell__bar { display: block; height: 6px; border-radius: 3px; background: var(--diverge-high); margin-top: 4px; }
+.bar-cell__bar--actual { background: var(--accent); }
+a.model-card { color: inherit; text-decoration: none; transition: border-color .15s ease; }
+a.model-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.subhead { margin: 0 0 10px; font-size: 14px; font-weight: 650; color: var(--text); }

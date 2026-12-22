@@ -196,6 +196,38 @@ def draft(request, year: int):
     return render(request, "leagues/draft.html", ctx)
 
 
+def season_odds(request, year: int):
+    league = active_league()
+    season = get_object_or_404(Season, league=league, year=year)
+    ctx = _chrome(league)
+    complete = league.seasons.filter(is_complete=True)
+    ctx.update(
+        {
+            "season": season,
+            "odds": stats.season_odds(season),
+            "luck": stats.season_luck(season),
+            "prev": complete.filter(year__lt=year).order_by("-year").first(),
+            "next": complete.filter(year__gt=year).order_by("year").first(),
+        }
+    )
+    return render(request, "leagues/season_odds.html", ctx)
+
+
+def models(request):
+    league = active_league()
+    ctx = _chrome(league)
+    ctx.update(
+        {
+            "calibration": stats.model_calibration(league.pk),
+            "luck": stats.luck_leaderboard(league),
+            "draft": stats.draft_tendencies(league),
+            "backtest": stats.projection_backtest(),
+            "latest": league.seasons.filter(is_complete=True).order_by("-year").first(),
+        }
+    )
+    return render(request, "leagues/models.html", ctx)
+
+
 def recaps(request, year: int | None = None):
     league = active_league()
     ctx = _chrome(league)
@@ -208,11 +240,7 @@ def recaps(request, year: int | None = None):
         {
             "season": season,
             "season_recap": season.recaps.filter(owner__isnull=True).first() if season else None,
-            "team_recaps": (
-                season.recaps.filter(owner__isnull=False).select_related("owner")
-                if season
-                else []
-            ),
+            "team_recaps": stats.team_recaps_by_finish(season) if season else [],
             "all_seasons": league.seasons.filter(is_complete=True),
         }
     )

@@ -13,6 +13,7 @@
       <span class="chip">{{ season.reg_season_weeks }}-week regular season</span>
       {% if season.playoff_team_count %}<span class="chip">{{ season.playoff_team_count }} playoff teams</span>{% endif %}
       {% if season.draft_rounds %}<a class="chip chip--gold" href="{% url 'leagues:draft' season.year %}">Draft board →</a>{% endif %}
+      {% if season.is_complete and season.reg_season_weeks %}<a class="chip chip--gold" href="{% url 'leagues:season_odds' season.year %}">Odds &amp; luck →</a>{% endif %}
     </div>
   </div>
 </div>

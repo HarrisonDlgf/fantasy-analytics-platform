@@ -17,9 +17,11 @@ urlpatterns = [
     path("seasons/", views.seasons, name="seasons"),
     path("seasons/<int:year>/", views.season_detail, name="season_detail"),
     path("seasons/<int:year>/draft/", views.draft, name="draft"),
+    path("seasons/<int:year>/odds/", views.season_odds, name="season_odds"),
     path("recaps/", views.recaps, name="recaps"),
     path("recaps/<int:year>/", views.recaps, name="recaps_year"),
     path("rivalries/", views.rivalries, name="rivalries"),
     path("rivalries/<int:a>/<int:b>/", views.rivalries, name="rivalry_detail"),
     path("rules/", views.rules, name="rules"),
+    path("models/", views.models, name="models"),
 ]

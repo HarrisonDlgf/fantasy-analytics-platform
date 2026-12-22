@@ -1,0 +1,186 @@
+{% extends "base.html" %}{% load league_extras static %}
+{% block title %}Models — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">{{ league.name }}</div>
+    <h1 style="margin-top:10px">Models</h1>
+    <p class="hero__tagline">Four models built on this league's data, each scored against what actually happened.</p>
+    <div class="models-grid" style="margin-top:20px">
+      <a class="model-card" href="#simulator"><h3>Season simulator</h3><p>Monte Carlo playoff and title odds, re-run after every week of every season.</p></a>
+      <a class="model-card" href="#luck"><h3>Luck</h3><p>All-play expected wins and every-schedule replays: how much of a record was the draw.</p></a>
+      <a class="model-card" href="#draft"><h3>Draft tendencies</h3><p>When each manager first takes each position, from their recent drafts.</p></a>
+      <a class="model-card" href="#projections"><h3>Projection backtest</h3><p>Ridge, Huber and gradient boosting against the market, cross-validated by season.</p></a>
+    </div>
+  </div>
+</div>
+
+<section id="simulator">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Season simulator</h2>
+      {% if latest %}<a class="eyebrow" href="{% url 'leagues:season_odds' latest.year %}">See it on the {{ latest.year }} season →</a>{% endif %}
+    </div>
+    {% if not calibration %}
+      <div class="empty">Needs at least one completed season.</div>
+    {% else %}
+    <div class="prose" style="margin-bottom:18px">
+      <p>Each team has a true weekly scoring level, and a week's score is noise around it. Before a game is played every
+        team starts at the league average; each result pulls its estimate toward what it has actually scored, by an amount set
+        by how noisy weekly scores are compared with how much teams really differ (a normal&ndash;normal empirical Bayes model).
+        Both spreads are learned from the league's <em>other</em> seasons, so no season is scored with its own answers.</p>
+      <p>Each of {{ calibration.sims_label }} simulations draws every team's level from that estimate, plays out the
+        remaining schedule, seeds the table by wins then points for (division winners first where the league does that), and
+        plays a re-seeding bracket. Week-to-week spread here is {{ calibration.priors.cv_week|floatformat:2 }}&times; the league
+        average; true talent spread is {{ calibration.priors.cv_talent|floatformat:3 }}&times;.</p>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <h3 class="subhead">Does it know more as the season goes?</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Point in season</th><th class="n">Team-weeks</th><th class="n">Brier</th><th class="n">Coin-flip Brier</th><th class="n">Skill</th></tr></thead>
+            <tbody>
+            {% for s in calibration.stages %}
+              <tr><td>{{ s.label }}</td><td class="n">{{ s.n }}</td><td class="n">{{ s.brier|floatformat:3 }}</td>
+                <td class="n">{{ s.base|floatformat:3 }}</td><td class="n strong">{{ s.skill }}%</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="model-note" style="margin-top:10px">Brier score is the mean squared error of a probability (lower is better). The baseline
+          gives every team the league's playoff rate. Skill is the share of that error the model removes. Before week 1 every
+          team is equal, so skill is zero by design.</p>
+      </div>
+      <div>
+        <h3 class="subhead">When it says 70%, does it happen 70% of the time?</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Predicted</th><th class="n">Team-weeks</th><th class="n">Avg predicted</th><th class="n">Actually made it</th></tr></thead>
+            <tbody>
+            {% for b in calibration.bins %}
+              <tr><td>{{ b.label }}</td><td class="n">{{ b.n }}</td>
+                <td class="n bar-cell">{{ b.predicted }}%<span class="bar-cell__bar" style="width:{{ b.predicted }}%"></span></td>
+                <td class="n bar-cell">{{ b.actual }}%<span class="bar-cell__bar bar-cell__bar--actual" style="width:{{ b.actual }}%"></span></td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="model-note" style="margin-top:10px">Every team after every week of {{ calibration.seasons }} seasons.
+          {% if calibration.champ_title_pct %}Entering the playoffs, the eventual champion had been given
+          {{ calibration.champ_title_pct }}% on average, against {{ calibration.champ_base_pct }}% if every playoff team were equal.{% endif %}
+          Platforms break ties head-to-head, which this model doesn't, so a few &ldquo;locks&rdquo; miss on tiebreakers.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section id="luck">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Luck</h2>
+      <span class="eyebrow">Career wins minus all-play expected wins</span>
+    </div>
+    {% if luck.career %}
+    <div class="grid-2">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Manager</th><th class="n">Seasons</th><th class="n">Wins</th><th class="n">Expected</th><th class="n">Luck</th><th class="n">Per season</th></tr></thead>
+          <tbody>
+          {% for c in luck.career %}
+            <tr><td class="strong"><a href="{% url 'leagues:manager_detail' c.owner.pk %}">{{ c.owner.name }}</a></td>
+              <td class="n">{{ c.seasons }}</td><td class="n">{{ c.wins|floatformat:"-1" }}</td><td class="n">{{ c.expected|floatformat:1 }}</td>
+              <td class="n {% if c.luck > 0 %}pos{% elif c.luck < 0 %}neg{% endif %}">{% if c.luck > 0 %}+{% endif %}{{ c.luck|floatformat:1 }}</td>
+              <td class="n">{% if c.per_season > 0 %}+{% endif %}{{ c.per_season|floatformat:2 }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3 class="subhead">Luckiest seasons</h3>
+        <div class="table-wrap" style="margin-bottom:18px">
+          <table><tbody>
+          {% for r in luck.luckiest %}
+            <tr><td><a href="{% url 'leagues:season_odds' r.year %}">{{ r.year }}</a></td><td class="strong">{{ r.owner.name }}</td>
+              <td class="n">{{ r.wins|floatformat:"-1" }} wins on {{ r.expected|floatformat:1 }} expected</td><td class="n pos">+{{ r.luck|floatformat:1 }}</td></tr>
+          {% endfor %}
+          </tbody></table>
+        </div>
+        <h3 class="subhead">Unluckiest seasons</h3>
+        <div class="table-wrap">
+          <table><tbody>
+          {% for r in luck.unluckiest %}
+            <tr><td><a href="{% url 'leagues:season_odds' r.year %}">{{ r.year }}</a></td><td class="strong">{{ r.owner.name }}</td>
+              <td class="n">{{ r.wins|floatformat:"-1" }} wins on {{ r.expected|floatformat:1 }} expected</td><td class="n neg">{{ r.luck|floatformat:1 }}</td></tr>
+          {% endfor %}
+          </tbody></table>
+        </div>
+      </div>
+    </div>
+    {% else %}<div class="empty">Needs at least one completed season.</div>{% endif %}
+  </div>
+</section>
+
+<section id="draft">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Draft tendencies</h2>
+      {% if draft %}<span class="eyebrow">Current managers · snake drafts {{ draft.years|first }}–{{ draft.years|last }}</span>{% endif %}
+    </div>
+    {% if draft %}
+    <p class="model-note">The round each manager <em>first</em> takes a position is comparable across draft seats in a way the overall
+      pick number is not, so that is the unit here (median across their drafts). <code>manage.py manager_intel</code> maps these
+      profiles onto a live draft order to forecast which positions will be gone before each of your picks.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Manager</th><th class="n">Drafts</th><th class="n">First QB</th><th class="n">First RB</th><th class="n">First WR</th><th class="n">First TE</th><th class="n">RBs in rounds 1–3</th></tr></thead>
+        <tbody>
+        {% for r in draft.rows %}
+          <tr><td class="strong"><a href="{% url 'leagues:manager_detail' r.owner.pk %}">{{ r.owner.name }}</a></td>
+            <td class="n">{{ r.drafts }}</td>
+            <td class="n">{{ r.first.QB|default:"—" }}</td><td class="n">{{ r.first.RB|default:"—" }}</td>
+            <td class="n">{{ r.first.WR|default:"—" }}</td><td class="n">{{ r.first.TE|default:"—" }}</td>
+            <td class="n">{{ r.early_rb }}%</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty">Needs at least two full-roster snake drafts. A dynasty league has one startup draft, then rookie drafts only.</div>{% endif %}
+  </div>
+</section>
+
+<section id="projections">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Projection backtest</h2>
+      <span class="eyebrow">NFL-wide · not specific to this league</span>
+    </div>
+    {% if backtest %}
+    <p class="model-note">Can usage stats (snap share, target share, carries, touchdown dependence) beat the market's projection of a
+      player's rest-of-season scoring? At each cutoff week ({{ backtest.cutoffs|first }}–{{ backtest.cutoffs|last }}) every model sees only
+      what was known then. Models train on one season and are scored on the other ({{ backtest.seasons|join:" ↔ " }}), so no model is graded
+      on data it was fit to. Error is in {{ backtest.scoring }}-PPR points per game, over {{ backtest.n_label }} player-cutoffs.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Model</th>{% for p in backtest.positions %}<th class="n">{% if p == "ALL" %}All{% else %}{{ p }}{% endif %}</th>{% endfor %}<th class="n">Picks the better player</th></tr></thead>
+        <tbody>
+        {% for r in backtest.rows %}
+          <tr title="{{ r.describe }}"><td class="strong">{{ r.model }}</td>
+            {% for c in r.cells %}<td class="n {% if c.best %}best{% endif %}">{{ c.rmse|floatformat:2 }}</td>{% endfor %}
+            <td class="n">{{ r.pairs }}%</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="model-note" style="margin-top:10px">Root-mean-square error; lowest in each column is highlighted. &ldquo;Picks the better player&rdquo; is
+      accuracy on {{ backtest.n_pairs_label }} trade-like pairs (same position, similar projection). The published market projection is
+      the hardest number to beat. A light usage tilt (weight chosen inside the training season only) trims running-back error slightly
+      and does nothing for receivers. Recalibrating the market on the other season makes it worse, because league-wide scoring shifts don't carry
+      over from one year to the next.</p>
+    {% else %}<div class="empty">Run <code>python -m analytics.projections.backtest</code> to produce the results file.</div>{% endif %}
+  </div>
+</section>
+{% endblock %}

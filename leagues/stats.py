@@ -10,10 +10,17 @@ keyed to merged people, so a manager who changed accounts is counted once.
 
 from __future__ import annotations
 
+import json as _json
 from dataclasses import dataclass, field
 from functools import lru_cache
+from pathlib import Path as _Path
+
+import numpy as _np
 
 from django.db.models import Max, Q
+
+from analytics import luck as _luck
+from analytics import season_sim as _sim
 
 from .models import DraftPick, League, Matchup, Owner, RosterSpot, Season, TeamSeason
 
@@ -598,6 +605,14 @@ def season_extremes(season: Season) -> dict:
 # -- standings ----------------------------------------------------------------
 
 
+def team_recaps_by_finish(season: Season) -> list:
+    """Team recaps in final-standing order, so the champion's comes first."""
+    finish = {t.owner_id: (t.final_standing or 99, t.regular_standing or 99)
+              for t in season.team_seasons.all()}
+    recaps = season.recaps.filter(owner__isnull=False).select_related("owner")
+    return sorted(recaps, key=lambda r: finish.get(r.owner_id, (99, 99)))
+
+
 def season_standings(season: Season) -> list[TeamSeason]:
     # co_owners is prefetched because a team can be run by two people and the
     # standings row names both.
@@ -1083,3 +1098,325 @@ def rival_of(league: League, owner: Owner, cfg: dict) -> dict | None:
             "ties": record.get("ties", 0),
         }
     return None
+
+
+# --------------------------------------------------------------------- models
+# The models live in `analytics/` (plain Python + NumPy, no Django). These
+# adapters turn database rows into their inputs and their outputs into rows a
+# template can print. Results are cached per process: the data only changes when
+# `seed_from_json` runs, which is a separate process.
+
+SIMS = 10_000
+BACKTEST_JSON = _Path(__file__).resolve().parent.parent / "analytics" / "projections" / "results" / "backtest_2024_2025.json"
+
+
+def _sim_input(season: Season) -> tuple[list[TeamSeason], _sim.SeasonInput]:
+    teams = list(season.team_seasons.select_related("owner").order_by("pk"))
+    index = {t.pk: i for i, t in enumerate(teams)}
+    games = [
+        _sim.Game(m.week, index[m.home_id], index[m.away_id], m.home_score, m.away_score)
+        for m in season.matchups.filter(is_playoff=False, week__lte=season.reg_season_weeks)
+        if m.home_id in index and m.away_id in index
+    ]
+    names = sorted({t.division_name for t in teams if t.division_name})
+    divisions = [names.index(t.division_name) for t in teams] if len(names) >= 2 and all(t.division_name for t in teams) else []
+    # Whether division winners were seeded first is a league setting the data
+    # doesn't carry, so read it off the final table: it held if every division
+    # winner finished inside the top len(divisions) seeds.
+    first = False
+    if divisions:
+        best: dict[str, TeamSeason] = {}
+        for t in teams:
+            cur = best.get(t.division_name)
+            if cur is None or (t.regular_standing or 99) < (cur.regular_standing or 99):
+                best[t.division_name] = t
+        first = all((t.regular_standing or 99) <= len(names) for t in best.values())
+    return teams, _sim.SeasonInput(
+        teams=[str(t.pk) for t in teams],
+        games=games,
+        reg_weeks=season.reg_season_weeks,
+        playoff_teams=season.playoff_team_count,
+        divisions=divisions,
+        division_winners_first=first,
+    )
+
+
+@lru_cache(maxsize=None)
+def _complete_inputs(league_pk: int) -> dict[int, tuple[list[TeamSeason], _sim.SeasonInput]]:
+    seasons = Season.objects.filter(league_id=league_pk, is_complete=True).exclude(reg_season_weeks=0)
+    out = {}
+    for s in seasons.order_by("year"):
+        teams, si = _sim_input(s)
+        if si.games and si.playoff_teams:
+            out[s.year] = (teams, si)
+    return out
+
+
+def _priors_without(league_pk: int, year: int) -> _sim.Priors:
+    """Scoring spreads learned from every *other* season, so a season's odds never peek at it."""
+    others = [si for y, (_, si) in _complete_inputs(league_pk).items() if y != year]
+    return _sim.fit_priors(others)
+
+
+def _actual_seeds(teams: list[TeamSeason], playoff_teams: int) -> list[int] | None:
+    seeded = sorted((t.regular_standing, i) for i, t in enumerate(teams) if t.regular_standing)
+    if len(seeded) < playoff_teams:
+        return None
+    return [i for _, i in seeded[:playoff_teams]]
+
+
+@lru_cache(maxsize=None)
+def _odds_by_week(league_pk: int, year: int) -> list[_sim.Odds] | None:
+    inputs = _complete_inputs(league_pk)
+    if year not in inputs:
+        return None
+    teams, si = inputs[year]
+    priors = _priors_without(league_pk, year)
+    odds = [
+        _sim.simulate(_sim.through_week(si, w), priors, SIMS, seed=7 + w)
+        for w in range(si.reg_weeks)
+    ]
+    # After the last regular-season week the field is known: use the real seeds.
+    odds.append(_sim.simulate(si, priors, SIMS, seed=7 + si.reg_weeks,
+                              seeds=_actual_seeds(teams, si.playoff_teams)))
+    return odds
+
+
+def _heat(pct: float) -> dict:
+    """Sequential fill for an odds cell: one hue, stronger with probability."""
+    return {"shade_var": "--diverge-high", "shade_pct": round(5 + 67 * pct)}
+
+
+def season_odds(season: Season) -> dict | None:
+    """Playoff odds after every week, title odds entering the bracket, and the big swings."""
+    odds = _odds_by_week(season.league_id, season.year)
+    if not odds:
+        return None
+    teams, si = _complete_inputs(season.league_id)[season.year]
+    weeks = list(range(si.reg_weeks + 1))
+    rows = []
+    for i, t in enumerate(teams):
+        cells = []
+        for w in weeks:
+            pct = float(odds[w].playoff[i])
+            cells.append({"week": w, "pct": round(100 * pct), **_heat(pct)})
+        rows.append({
+            "team": t,
+            "owner": t.owner,
+            "cells": cells,
+            "preseason_title": round(100 * float(odds[0].title[i]), 1),
+            "title": round(100 * float(odds[-1].title[i]), 1),
+            "made": bool(t.regular_standing and t.regular_standing <= si.playoff_teams),
+            "champion": t.final_standing == 1,
+        })
+    rows.sort(key=lambda r: (r["team"].regular_standing or 99, -r["team"].points_for))
+
+    # Biggest single-week moves in playoff odds, with the game that caused them.
+    games = {}
+    for m in season.matchups.filter(is_playoff=False).select_related("home__owner", "away__owner"):
+        games[(m.week, m.home_id)] = (m, m.home_score, m.away_score, m.away)
+        games[(m.week, m.away_id)] = (m, m.away_score, m.home_score, m.home)
+    swings = []
+    for i, t in enumerate(teams):
+        for w in range(1, si.reg_weeks + 1):
+            before, after = float(odds[w - 1].playoff[i]), float(odds[w].playoff[i])
+            game = games.get((w, t.pk))
+            if game:
+                swings.append({
+                    "owner": t.owner, "week": w, "before": round(100 * before), "after": round(100 * after),
+                    "delta": round(100 * (after - before)), "score": game[1], "opp_score": game[2],
+                    "opponent": game[3].owner, "won": game[1] > game[2],
+                })
+    swings.sort(key=lambda s: -abs(s["delta"]))
+    return {"weeks": weeks, "rows": rows, "swings": swings[:4], "sims": SIMS, "sims_label": f"{SIMS:,}",
+            "playoff_teams": si.playoff_teams, "byes": _sim.byes_for(si.playoff_teams),
+            "division_rule": si.division_winners_first}
+
+
+@lru_cache(maxsize=None)
+def _luck_rows(league_pk: int, year: int) -> list[_luck.TeamLuck]:
+    inputs = _complete_inputs(league_pk)
+    if year not in inputs:
+        return []
+    teams, si = inputs[year]
+    by_week: dict[int, list] = {}
+    for g in si.games:
+        if g.home_score is not None:
+            by_week.setdefault(g.week, []).append((str(teams[g.home].pk), str(teams[g.away].pk), g.home_score, g.away_score))
+    return _luck.season_luck([by_week[w] for w in sorted(by_week)])
+
+
+def season_luck(season: Season) -> list[dict]:
+    teams = {str(t.pk): t for t in season.team_seasons.select_related("owner")}
+    rows = []
+    for r in _luck_rows(season.league_id, season.year):
+        t = teams[r.team]
+        rows.append({
+            "team": t, "owner": t.owner, "wins": r.wins, "expected": r.expected_wins, "luck": r.luck,
+            "schedule_min": r.schedule_min, "schedule_max": r.schedule_max,
+            "schedule_rank": r.schedule_rank, "schedules": len(r.schedule_wins),
+        })
+    rows.sort(key=lambda r: -r["luck"])
+    return rows
+
+
+@lru_cache(maxsize=None)
+def model_calibration(league_pk: int) -> dict | None:
+    """How good were the playoff odds? Scored against what actually happened, every season."""
+    inputs = _complete_inputs(league_pk)
+    preds = []  # (fraction of season played, week, predicted, made, base rate)
+    champs = []
+    for year, (teams, si) in inputs.items():
+        odds = _odds_by_week(league_pk, year)
+        base = si.playoff_teams / len(teams)
+        for w, o in enumerate(odds[:-1]):  # the final column uses the real seeds
+            for i, t in enumerate(teams):
+                made = 1.0 if t.regular_standing and t.regular_standing <= si.playoff_teams else 0.0
+                preds.append((w / si.reg_weeks, w, float(o.playoff[i]), made, base))
+        for i, t in enumerate(teams):
+            if t.final_standing == 1:
+                champs.append((float(odds[-1].title[i]), 1 / si.playoff_teams))
+    if not preds:
+        return None
+    P = _np.array(preds)
+    stages = []
+    for label, lo, hi in (("Before week 1", -0.01, 0.01), ("First quarter", 0.01, 0.30),
+                          ("Midseason", 0.30, 0.60), ("Stretch run", 0.60, 0.99)):
+        sel = P[(P[:, 0] > lo) & (P[:, 0] <= hi)]
+        brier = float(_np.mean((sel[:, 2] - sel[:, 3]) ** 2))
+        base = float(_np.mean((sel[:, 4] - sel[:, 3]) ** 2))
+        stages.append({"label": label, "n": len(sel), "brier": round(brier, 3), "base": round(base, 3),
+                       "skill": round(100 * (1 - brier / base)) if base else 0})
+    mid = P[P[:, 1] >= 1]
+    bins = []
+    for lo, hi in ((0, .1), (.1, .3), (.3, .5), (.5, .7), (.7, .9), (.9, 1.0001)):
+        sel = mid[(mid[:, 2] >= lo) & (mid[:, 2] < hi)]
+        if len(sel):
+            bins.append({"label": f"{round(100 * lo)}–{min(100, round(100 * hi))}%", "n": len(sel),
+                         "predicted": round(100 * float(sel[:, 2].mean())),
+                         "actual": round(100 * float(sel[:, 3].mean()))})
+    C = _np.array(champs) if champs else _np.zeros((0, 2))
+    return {
+        "seasons": len(inputs),
+        "team_seasons": sum(len(t) for t, _ in inputs.values()),
+        "stages": stages,
+        "bins": bins,
+        "champ_title_pct": round(100 * float(C[:, 0].mean()), 1) if len(C) else None,
+        "champ_base_pct": round(100 * float(C[:, 1].mean()), 1) if len(C) else None,
+        "priors": _sim.fit_priors([si for _, si in inputs.values()]),
+        "sims": SIMS,
+        "sims_label": f"{SIMS:,}",
+    }
+
+
+def luck_leaderboard(league: League) -> dict:
+    """Career luck (actual minus all-play expected wins), plus the extreme single seasons."""
+    career: dict[int, dict] = {}
+    seasons_rows = []
+    for year in _complete_inputs(league.pk):
+        season = league.seasons.get(year=year)
+        for r in season_luck(season):
+            if not r["owner"].is_manager:
+                continue
+            c = career.setdefault(r["owner"].pk, {"owner": r["owner"], "luck": 0.0, "seasons": 0, "wins": 0.0, "expected": 0.0})
+            c["luck"] += r["luck"]
+            c["wins"] += r["wins"]
+            c["expected"] += r["expected"]
+            c["seasons"] += 1
+            seasons_rows.append({**r, "year": year})
+    rows = sorted(career.values(), key=lambda c: -c["luck"])
+    for c in rows:
+        c["luck"] = round(c["luck"], 1)
+        c["expected"] = round(c["expected"], 1)
+        c["per_season"] = round(c["luck"] / c["seasons"], 2) if c["seasons"] else 0
+    seasons_rows.sort(key=lambda r: -r["luck"])
+    return {"career": rows, "luckiest": seasons_rows[:3], "unluckiest": seasons_rows[::-1][:3]}
+
+
+def draft_tendencies(league: League, seasons: int = 5) -> dict | None:
+    """Each current manager's habits over their last few snake drafts.
+
+    The round a manager first takes each position is comparable across draft
+    seats in a way the overall pick number is not, so that is the unit here --
+    the same profile `manage.py manager_intel` maps onto a live draft order.
+    """
+    drafts = list(
+        league.seasons.filter(draft_type="snake", draft_rounds__gte=10)
+        .order_by("-year")[:seasons]
+    )
+    if len(drafts) < 2:
+        return None
+    first: dict[int, dict[str, list[int]]] = {}
+    early: dict[int, dict[str, int]] = {}
+    owners: dict[int, Owner] = {}
+    years = sorted(s.year for s in drafts)
+    for pick in DraftPick.objects.filter(season__in=drafts).select_related("team_season__owner").order_by("overall"):
+        owner = pick.team_season.owner
+        if not owner.is_active or not pick.position:
+            continue
+        owners[owner.pk] = owner
+        rec = first.setdefault(owner.pk, {})
+        key = (pick.season_id, pick.position)
+        seen = rec.setdefault("_seen", [])
+        if key not in seen:
+            seen.append(key)
+            rec.setdefault(pick.position, []).append(pick.round_num)
+        if pick.round_num <= 3:
+            e = early.setdefault(owner.pk, {})
+            e[pick.position] = e.get(pick.position, 0) + 1
+    rows = []
+    for pk, owner in owners.items():
+        rec = first[pk]
+        med = {}
+        for pos in ("QB", "RB", "WR", "TE"):
+            rounds = sorted(rec.get(pos, []))
+            med[pos] = rounds[len(rounds) // 2] if rounds else None
+        e = early.get(pk, {})
+        total = sum(e.values()) or 1
+        rows.append({"owner": owner, "first": med, "drafts": len({s for s, _ in rec["_seen"]}),
+                     "early_rb": round(100 * e.get("RB", 0) / total)})
+    rows.sort(key=lambda r: (r["first"]["QB"] or 99))
+    return {"rows": rows, "years": years}
+
+
+def clear_caches() -> None:
+    """Forget every cached league computation.
+
+    The caches are keyed by league pk, which is only safe while the data under
+    the process doesn't change. Call this after re-seeding inside a running
+    process, and between tests, where a rolled-back league's pk gets reused.
+    """
+    for fn in (league_totals, _complete_inputs, _odds_by_week, _luck_rows, model_calibration):
+        fn.cache_clear()
+
+
+@lru_cache(maxsize=1)
+def projection_backtest() -> dict | None:
+    """The projection cross-validation, read from its results file (it is NFL-wide, not per league)."""
+    if not BACKTEST_JSON.exists():
+        return None
+    data = _json.loads(BACKTEST_JSON.read_text())
+    ros = data["targets"]["ros"]
+    order = ["market_raw", "market", "tilt_raw", "tilt", "ridge", "usage", "huber_gd", "gbm"]
+    labels = {
+        "market_raw": "Market (published)", "market": "Market (recalibrated)", "tilt_raw": "Market + usage tilt",
+        "tilt": "Recalibrated + usage tilt", "ridge": "Ridge regression", "usage": "Usage-only OLS",
+        "huber_gd": "Huber (gradient descent)", "gbm": "Gradient boosting",
+    }
+    positions = ["ALL", "QB", "RB", "WR", "TE"]
+    best = {pos: min(ros["by_position"][pos][m]["rmse"] for m in order if m in ros["by_position"][pos]) for pos in positions}
+    rows = []
+    for m in order:
+        if m not in ros["by_position"]["ALL"]:
+            continue
+        rows.append({
+            "model": labels[m], "key": m, "describe": data["models"].get(m, ""),
+            "cells": [{"rmse": round(ros["by_position"][pos][m]["rmse"], 2),
+                       "best": abs(ros["by_position"][pos][m]["rmse"] - best[pos]) < 1e-9} for pos in positions],
+            "pairs": round(100 * ros["pair_accuracy"][m], 1) if m in ros["pair_accuracy"] else None,
+        })
+    return {"rows": rows, "positions": positions, "n": ros["n"], "n_pairs": ros["pair_accuracy"]["n_pairs"],
+            "n_label": f"{ros['n']:,}", "n_pairs_label": f"{ros['pair_accuracy']['n_pairs']:,}",
+            "counts": {pos: ros["by_position"][pos]["market"].get("n") for pos in positions},
+            "seasons": data["seasons"], "cutoffs": data["cutoffs"], "filters": data["filters"],
+            "tilt_weights": ros.get("tilt_raw_weights"), "scoring": data.get("scoring")}
