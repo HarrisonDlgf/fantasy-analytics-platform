@@ -1,0 +1,4 @@
+# Offline model work only (projection backtest). The website needs requirements.txt alone.
+-r requirements.txt
+pandas==3.0.5
+scikit-learn==1.9.0
