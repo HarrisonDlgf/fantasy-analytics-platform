@@ -1,0 +1,32 @@
+[
+ {
+  "title": "League format",
+  "body_markdown": "12 teams. **14-week regular season**, then the playoffs.\n\n- **Divisions (4):** **West** (3), **Central** (3), **East** (3), **North** (3)\n- Each week you play one opponent head-to-head.\n- Regular-season ties stand as ties.\n- **No keepers** \u2014 every season starts from a clean slate.\n\n*Read from the 2026 league settings.*",
+  "sort_order": 1
+ },
+ {
+  "title": "Scoring",
+  "body_markdown": "**No points per reception \u2014 this is a standard, non-PPR league.**\n\n**Passing**\n\n| | Points |\n|---|--:|\n| Every 5 passing yards | 0.2 |\n| TD Pass | 4 |\n| Interceptions Thrown | -2 |\n| 2pt Passing Conversion | 2 |\n\n**Rushing**\n\n| | Points |\n|---|--:|\n| Rushing Yards | 0.1 |\n| TD Rush | 6 |\n| 40+ yard TD rush bonus | 1 |\n| 50+ yard TD rush bonus | 2 |\n| 2pt Rushing Conversion | 2 |\n\n**Receiving**\n\n| | Points |\n|---|--:|\n| Receiving Yards | 0.1 |\n| TD Reception | 6 |\n| 2pt Receiving Conversion | 2 |\n\n**Turnovers**\n\n| | Points |\n|---|--:|\n| Total Fumbles Lost | -2 |\n\n**Kicking**\n\n| | Points |\n|---|--:|\n| FG Made (0-39 yards) | 3 |\n| FG Made (40-49 yards) | 3 |\n| FG Made (50-59 yards) | 4 |\n| FG Made (60+ yards) | 4 |\n| Total FG Missed | -1 |\n| Each PAT Made | 1 |\n\n**Defense / special teams** scores on the standard ESPN tiers \u2014 22 separate items covering sacks, takeaways, return touchdowns, and sliding bonuses for points and yards allowed.\n\n**Playoff home-team bonus:** the higher seed starts with **+3 points**.",
+  "sort_order": 2
+ },
+ {
+  "title": "Rosters",
+  "body_markdown": "**9 starters**, 7 on the bench, 1 IR slot \u2014 17 roster spots in total.\n\n| Slot | Count |\n|---|--:|\n| QB | 1 |\n| RB | 2 |\n| WR | 2 |\n| TE | 1 |\n| FLEX (RB/WR/TE) | 1 |\n| D/ST | 1 |\n| K | 1 |\n| Bench | 7 |\n| IR | 1 |",
+  "sort_order": 3
+ },
+ {
+  "title": "Waivers & free agency",
+  "body_markdown": "**FAAB \u2014 free-agent acquisition budget.** Every team gets **$100** for the season\nand bids blind; the highest bid wins, and the money is gone whether the player\nworks out or not. When budgets tie, the earlier waiver priority wins.\n\nClaims sit for **24 hours** before they process. Anyone\nwho clears waivers unclaimed becomes a free agent, first-come first-served.",
+  "sort_order": 4
+ },
+ {
+  "title": "Trades",
+  "body_markdown": "**Trade deadline:** December 16, 2026 at 12:00 PM.\n\n- Trades sit under review for **24 hours** before they go through.\n- A trade is vetoed if **7 managers** vote against it.\n- No limit on the number of trades a team can make.",
+  "sort_order": 5
+ },
+ {
+  "title": "Playoffs",
+  "body_markdown": "**7 of 12 teams** make the playoffs, starting the week after\nthe 14-week regular season.\n\n- **Division winners are given automatic seeds.** Remaining spots go by record.\n- Every playoff round is **1 week** long.\n- Brackets **do not re-seed** between rounds.\n- Teams that miss the bracket play a consolation ladder.",
+  "sort_order": 6
+ }
+]

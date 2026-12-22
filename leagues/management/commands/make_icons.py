@@ -137,7 +137,11 @@ class Command(BaseCommand):
 
         x = 320
         name = (cfg.get("site_title") or league.name).upper()
-        d.text((x, 236), name, font=_font(76), fill=accent[:3])
+        # Shrink long names to fit the card instead of running off the edge.
+        size = 76
+        while size > 40 and d.textlength(name, font=_font(size)) > W - x - 60:
+            size -= 2
+        d.text((x, 236 + (76 - size) // 2), name, font=_font(size), fill=accent[:3])
 
         span = f"{league.first_season}–{league.last_season}"
         seasons = league.seasons.filter(is_complete=True).count()

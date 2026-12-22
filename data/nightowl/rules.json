@@ -1,0 +1,32 @@
+[
+ {
+  "title": "League format",
+  "body_markdown": "14 teams, **dynasty** format.\n**14-week regular season**, playoffs from week 15.\n\n- **No keepers \u2014 this is a dynasty league.** Rosters carry over whole from season to season; the draft is rookies and free agents only.\n- **Taxi squad:** 4 slots for rookies.\n- **IR:** 3 reserve slots.",
+  "sort_order": 1
+ },
+ {
+  "title": "Scoring",
+  "body_markdown": "**1 point per reception (PPR).** Tight ends get an extra **0.5** on top \u2014 TE premium.\n\n**Passing**\n\n| | Points |\n|---|--:|\n| Passing yards | 0.04 |\n| Passing TD | 4 |\n| Interception thrown | -2 |\n| 2pt pass | 2 |\n\n**Rushing**\n\n| | Points |\n|---|--:|\n| Rushing yards | 0.1 |\n| Rushing TD | 6 |\n| 2pt rush | 2 |\n\n**Receiving**\n\n| | Points |\n|---|--:|\n| Per reception | 1 |\n| TE reception bonus | 0.5 |\n| Receiving yards | 0.1 |\n| Receiving TD | 6 |\n| 2pt reception | 2 |\n\n**Turnovers**\n\n| | Points |\n|---|--:|\n| Fumble lost | -2 |\n| Fumble | 0 |\n\n**Kicking**\n\n| | Points |\n|---|--:|\n| FG 0-19 | 3 |\n| FG 20-29 | 3 |\n| FG 30-39 | 3 |\n| FG 40-49 | 4 |\n| FG 50+ | 5 |\n| FG missed | -1 |\n| Extra point | 1 |",
+  "sort_order": 2
+ },
+ {
+  "title": "Rosters",
+  "body_markdown": "**10 starters**, 13 on the bench \u2014 23 roster spots before taxi and IR.\n\n| Slot | Count |\n|---|--:|\n| QB | 1 |\n| RB | 2 |\n| WR | 3 |\n| TE | 1 |\n| FLEX (RB/WR/TE) | 2 |\n| SUPERFLEX (QB/RB/WR/TE) | 1 |",
+  "sort_order": 3
+ },
+ {
+  "title": "Waivers & free agency",
+  "body_markdown": "**FAAB \u2014 free-agent acquisition budget.** Every team gets **$20** for the season\nand bids blind; the highest bid wins.\n\nClaims sit for **1 day** before they process.",
+  "sort_order": 4
+ },
+ {
+  "title": "Trades",
+  "body_markdown": "**Trade deadline:** week 10.\n\n- Trades sit under review for **1 day**.\n- No limit on the number of trades a team can make.",
+  "sort_order": 5
+ },
+ {
+  "title": "Playoffs",
+  "body_markdown": "**7 of 14 teams** make the playoffs, starting week 15.\n\n- Seeding is by record, then points scored.\n- Every playoff round is one week long.",
+  "sort_order": 6
+ }
+]
