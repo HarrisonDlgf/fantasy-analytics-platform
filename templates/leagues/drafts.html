@@ -1,0 +1,196 @@
+{% extends "base.html" %}{% load league_extras static %}
+{% block title %}Drafts — {{ league.name }}{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">{{ league.name }}</div>
+    <h1 style="margin-top:10px">Drafts</h1>
+    <p class="hero__tagline">Every draft, graded by what happened after: where the value came from, who found it, and whether
+      draft day decides the season.</p>
+    {% if boards %}
+    <div class="chips" style="margin-top:18px">
+      {% for s in boards %}<a class="chip" href="{% url 'leagues:draft' s.year %}">{{ s.year }} board</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% if review.slots or review.outcome %}
+    <div class="tiles">
+      {% if review.slots %}
+      <div class="tile"><div class="tile__value num">{{ review.slots.r|floatformat:2 }}</div>
+        <div class="tile__label eyebrow">Draft slot vs win rate (r)</div></div>
+      {% endif %}
+      {% if review.round1_hit is not None %}
+      <div class="tile"><div class="tile__value num">{{ review.round1_hit }}<span style="font-size:0.55em">%</span></div>
+        <div class="tile__label eyebrow">1st-rounders with a starter-level year</div></div>
+      {% endif %}
+      {% if review.outcome %}
+      <div class="tile"><div class="tile__value num">{{ review.outcome.best_made }} of {{ review.outcome.seasons }}</div>
+        <div class="tile__label eyebrow">Best drafts that made the playoffs</div></div>
+      <div class="tile"><div class="tile__value num">{{ review.outcome.best_titles }}</div>
+        <div class="tile__label eyebrow">Titles won by the year's best draft</div></div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if not review.slots and not review.outcome %}
+<section><div class="wrap"><div class="empty">Needs at least one full snake draft with weekly rosters. Rookie drafts alone
+  don't say much about a season.</div></div></section>
+{% endif %}
+
+{% if review.slots %}
+<section id="slot">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Does draft position matter?</h2>
+      <span class="eyebrow">{{ review.slot_years|length }} drafts · {{ review.slot_years|first }}–{{ review.slot_years|last }}</span>
+    </div>
+    <p class="model-note">{{ review.slots.verdict }}: across {{ review.slots.n }} team-seasons the correlation between draft slot
+      and regular-season win rate is {{ review.slots.r|floatformat:2 }} (a negative number would mean earlier picks win more).
+      Draft order is reliable in every season, so this uses all of them.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th class="n">Slot</th><th class="n">Drafts</th><th class="n">Win rate</th><th class="n">Made playoffs</th><th class="n">Titles</th></tr></thead>
+        <tbody>
+        {% for s in review.slots.slots %}
+          <tr><td class="n strong">{{ s.slot }}</td><td class="n">{{ s.drafts }}</td>
+            <td class="n bar-cell">{{ s.win_pct }}%<span class="bar-cell__bar" style="width:{{ s.win_pct }}%"></span></td>
+            <td class="n bar-cell">{{ s.playoff_pct }}%<span class="bar-cell__bar bar-cell__bar--actual" style="width:{{ s.playoff_pct }}%"></span></td>
+            <td class="n">{{ s.titles }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if review.rounds %}
+<section id="rounds">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>What each round returns</h2>
+      <span class="eyebrow">{{ review.picks }} picks · {{ review.value_years|first }}–{{ review.value_years|last }}</span>
+    </div>
+    <p class="model-note">Points are regular-season points scored while on any roster in the league, whoever held the player.
+      A starter-level year is a finish inside the league's lineup spots at that position: top {{ review.starter_cutoffs.one_spot }} at
+      QB, TE, K and D/ST, top {{ review.starter_cutoffs.two_spots }} at RB and WR.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th class="n">Round</th><th class="n">Median points</th><th class="n">Starter-level year</th><th>Most taken</th></tr></thead>
+        <tbody>
+        {% for r in review.rounds %}
+          <tr><td class="n strong">{{ r.round }}</td><td class="n">{{ r.median_points }}</td>
+            <td class="n bar-cell">{{ r.hit_pct }}%<span class="bar-cell__bar" style="width:{{ r.hit_pct }}%"></span></td>
+            <td>{{ r.top_position }} <span class="muted">({{ r.top_position_pct }}%)</span></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="steals">
+  <div class="wrap">
+    <div class="section-head"><h2>Steals and busts</h2><span class="eyebrow">QB, RB, WR and TE</span></div>
+    <p class="model-note">Each pick is placed twice: the order he was taken at his position (RB12 is the twelfth running back off
+      the board) and where he finished at it. Raw points would call every mid-round quarterback a steal.</p>
+    <div class="grid-2">
+      <div>
+        <h3 class="subhead">Biggest climbs</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Player</th><th>Drafted by</th><th class="n">Taken</th><th class="n">Finished</th></tr></thead>
+            <tbody>
+            {% for p in review.steals %}
+              <tr><td><span class="strong">{{ p.player }}</span><div class="muted">{{ p.year }} · round {{ p.round }}</div></td>
+                <td><a href="{% url 'leagues:manager_detail' p.owner.pk %}">{{ p.owner.name }}</a></td>
+                <td class="n">{{ p.taken }}</td><td class="n strong pos">{{ p.finish }}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 class="subhead">Biggest falls, rounds 1–3</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Player</th><th>Drafted by</th><th class="n">Taken</th><th class="n">Finished</th></tr></thead>
+            <tbody>
+            {% for p in review.busts %}
+              <tr><td><span class="strong">{{ p.player }}</span><div class="muted">{{ p.year }} · round {{ p.round }}</div></td>
+                <td><a href="{% url 'leagues:manager_detail' p.owner.pk %}">{{ p.owner.name }}</a></td>
+                <td class="n">{{ p.taken }}</td><td class="n strong neg">{{ p.finish }}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if review.outcome %}
+<section id="outcome">
+  <div class="wrap">
+    <div class="section-head"><h2>Does the best draft win?</h2></div>
+    <p class="model-note">A team's draft is the regular-season points its picks went on to score. Across every team-season the
+      correlation between draft rank and regular-season finish is {{ review.outcome.r|floatformat:2 }} (positive means better
+      drafts finish higher): it helps, but waivers, trades and lineups decide more of the season than the draft does.</p>
+    <div class="grid-2">
+      <div>
+        <h3 class="subhead">Best draft each year</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="n">Year</th><th>Manager</th><th class="n">Drafted points</th><th class="n">Seed</th><th>Result</th></tr></thead>
+            <tbody>
+            {% for b in review.outcome.best %}
+              <tr><td class="n">{{ b.year }}</td>
+                <td class="strong"><a href="{% url 'leagues:manager_detail' b.owner.pk %}">{{ b.owner.name }}</a></td>
+                <td class="n">{{ b.points }}</td><td class="n">{{ b.standing }}</td>
+                <td>{% if b.champion %}<span class="pos">Won the title</span>{% elif b.made %}Made the playoffs{% else %}<span class="neg">Missed the playoffs</span>{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 class="subhead">Drafting by manager</h3>
+        {% if review.managers %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Manager</th><th class="n">Drafts</th><th class="n">Average rank</th><th class="n">Best</th></tr></thead>
+            <tbody>
+            {% for m in review.managers %}
+              <tr><td class="strong"><a href="{% url 'leagues:manager_detail' m.owner.pk %}">{{ m.owner.name }}</a></td>
+                <td class="n">{{ m.drafts }}</td><td class="n">{{ m.avg_rank }}</td>
+                <td class="n">#{{ m.best_rank }} in {{ m.best_year }}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="model-note" style="margin-top:10px">Rank 1 is the year's best draft. Managers with at least three drafts in the sample.</p>
+        {% else %}
+        <div class="empty">Needs managers with at least three drafts in the sample.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if review.skipped_years or review.rookie_drafts %}
+<section>
+  <div class="wrap">
+    <p class="model-note">
+      {% if review.skipped_years %}Draft value starts in {{ review.value_years|first }}. For {{ review.skipped_years|first }}–{{ review.skipped_years|last }}
+        the platform only kept each team's end-of-season roster, so a player cut in October vanishes from those years and
+        his draft pick can't be scored. Those drafts still count toward the draft-slot table.{% endif %}
+      {% if review.rookie_drafts %}Rookie drafts are left out: a few rounds of first-year players say little about a season.{% endif %}
+    </p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

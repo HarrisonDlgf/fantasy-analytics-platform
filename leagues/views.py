@@ -196,6 +196,18 @@ def draft(request, year: int):
     return render(request, "leagues/draft.html", ctx)
 
 
+def drafts(request):
+    league = active_league()
+    ctx = _chrome(league)
+    ctx.update(
+        {
+            "review": stats.draft_review(league.pk),
+            "boards": league.seasons.exclude(draft_rounds=0).order_by("-year"),
+        }
+    )
+    return render(request, "leagues/drafts.html", ctx)
+
+
 def season_odds(request, year: int):
     league = active_league()
     season = get_object_or_404(Season, league=league, year=year)

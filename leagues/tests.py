@@ -59,6 +59,7 @@ class SecretLeakTests(TestCase):
             reverse("leagues:rivalries"),
             reverse("leagues:rules"),
             reverse("leagues:models"),
+            reverse("leagues:drafts"),
             reverse("leagues:season_odds", args=[2021]),
         ]
 

@@ -128,10 +128,10 @@
   <div class="wrap">
     <div class="section-head">
       <h2>Draft tendencies</h2>
-      {% if draft %}<span class="eyebrow">Current managers · snake drafts {{ draft.years|first }}–{{ draft.years|last }}</span>{% endif %}
+      <a class="eyebrow" href="{% url 'leagues:drafts' %}">Every draft, graded →</a>
     </div>
     {% if draft %}
-    <p class="model-note">The round each manager <em>first</em> takes a position is comparable across draft seats in a way the overall
+    <p class="model-note">Current managers, snake drafts {{ draft.years|first }}–{{ draft.years|last }}. The round each manager <em>first</em> takes a position is comparable across draft seats in a way the overall
       pick number is not, so that is the unit here (median across their drafts). <code>manage.py manager_intel</code> maps these
       profiles onto a live draft order to forecast which positions will be gone before each of your picks.</p>
     <div class="table-wrap">

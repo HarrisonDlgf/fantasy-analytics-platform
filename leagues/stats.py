@@ -17,8 +17,9 @@ from pathlib import Path as _Path
 
 import numpy as _np
 
-from django.db.models import Max, Q
+from django.db.models import Max, Q, Sum
 
+from analytics import draft as _draft
 from analytics import luck as _luck
 from analytics import season_sim as _sim
 
@@ -1379,6 +1380,140 @@ def draft_tendencies(league: League, seasons: int = 5) -> dict | None:
     return {"rows": rows, "years": years}
 
 
+def _weekly_rosters_real(season: Season) -> bool:
+    """True when a season's lineups really change from week to week.
+
+    ESPN's pre-2019 endpoint serves only each team's end-of-season roster,
+    which the ingest copies into every week. A player cut in October is simply
+    absent from those years, so they can't say what a draft pick returned.
+    """
+    weeks: dict[int, dict[int, set]] = {}
+    for team_id, week, name in RosterSpot.objects.filter(team_season__season=season).values_list(
+        "team_season_id", "week", "player_name"
+    ):
+        weeks.setdefault(team_id, {}).setdefault(week, set()).add(name)
+    return any(len({frozenset(v) for v in by_week.values()}) > 1 for by_week in weeks.values())
+
+
+def _pick_label(p: "_draft.Pick", finish: bool) -> str:
+    if finish:
+        return f"{p.position}{p.finish}" if p.finish is not None else "never rostered"
+    return f"{p.position}{p.taken}"
+
+
+@lru_cache(maxsize=None)
+def draft_review(league_pk: int) -> dict:
+    """Every full draft graded by what happened after.
+
+    Two samples. Draft *order* is reliable in every season, so the draft-slot
+    question uses all of them. Draft *value* needs each player's season points,
+    which only exist where weekly rosters are real (see `_weekly_rosters_real`).
+    Points are regular-season points scored while on any roster in the league,
+    whoever held him.
+    """
+    league = League.objects.get(pk=league_pk)
+    full = list(
+        league.seasons.filter(is_complete=True, draft_type="snake", draft_rounds__gte=10).order_by("year")
+    )
+
+    # -- does draft position matter? ------------------------------------------
+    slot_rows, slot_years = [], []
+    for season in full:
+        first = list(season.draft_picks.filter(round_num=1).select_related("team_season"))
+        # A traded first-rounder means slot is no longer the team's draft position.
+        if len(first) != season.team_count or len({p.team_season_id for p in first}) != len(first):
+            continue
+        slot_years.append(season.year)
+        for p in first:
+            t = p.team_season
+            games = t.wins + t.losses + t.ties
+            if games:
+                made = bool(t.regular_standing and t.regular_standing <= season.playoff_team_count)
+                slot_rows.append((p.slot, (t.wins + 0.5 * t.ties) / games, made, t.final_standing == 1))
+    slots = _draft.slot_summary(slot_rows) if len(slot_years) >= 3 else None
+    if slots:
+        r = slots["r"]
+        slots["verdict"] = (
+            "Draft position barely matters here" if abs(r) < 0.1
+            else "Earlier picks win more often" if r < 0 else "Later picks win more often"
+        )
+
+    # -- what did each pick return? -------------------------------------------
+    picks: list[_draft.Pick] = []
+    team_rows, value_years, skipped_years = [], [], []
+    for season in full:
+        if not _weekly_rosters_real(season):
+            skipped_years.append(season.year)
+            continue
+        season_points: dict[str, tuple[str, float]] = {}
+        for name, pos, pts in (
+            RosterSpot.objects.filter(team_season__season=season, week__lte=season.reg_season_weeks)
+            .values("player_name", "position").annotate(total=Sum("points"))
+            .values_list("player_name", "position", "total")
+        ):
+            known_pos, known_pts = season_points.get(name, (pos, 0.0))
+            season_points[name] = (known_pos or pos, known_pts + (pts or 0))
+        if not any(pts for _, pts in season_points.values()):
+            skipped_years.append(season.year)
+            continue
+        finish = _draft.positional_finish(season_points)
+        drafted: dict[TeamSeason, float] = {}
+        for p in season.draft_picks.select_related("team_season__owner"):
+            pos, pts = season_points.get(p.player_name, (p.position, 0.0))
+            picks.append(_draft.Pick(
+                year=season.year, team=p.team_season, round=p.round_num, overall=p.overall,
+                player=p.player_name, position=pos or p.position, points=pts,
+                finish=finish.get(p.player_name), team_count=season.team_count,
+            ))
+            drafted[p.team_season] = drafted.get(p.team_season, 0.0) + pts
+        for t, pts in drafted.items():
+            made = bool(t.regular_standing and t.regular_standing <= season.playoff_team_count)
+            team_rows.append((season.year, t, pts, t.regular_standing, made, t.final_standing == 1))
+        value_years.append(season.year)
+    _draft.tag_draft_order(picks)
+
+    def card(p: _draft.Pick) -> dict:
+        return {"year": p.year, "round": p.round, "player": p.player, "owner": p.team.owner,
+                "taken": _pick_label(p, finish=False), "finish": _pick_label(p, finish=True),
+                "points": round(p.points)}
+
+    outcome = _draft.draft_vs_finish(team_rows)
+    managers = []
+    if outcome:
+        by_owner: dict[int, list] = {}
+        for rank, _standing, team in outcome["ranks"]:
+            by_owner.setdefault(team.owner_id, []).append((rank, team))
+        for ranks in by_owner.values():
+            if len(ranks) >= 3:
+                best_rank, best_team = min(ranks, key=lambda r: (r[0], -r[1].season.year))
+                managers.append({"owner": ranks[0][1].owner, "drafts": len(ranks),
+                                 "avg_rank": round(sum(r for r, _ in ranks) / len(ranks), 1),
+                                 "best_year": best_team.season.year, "best_rank": best_rank})
+        managers.sort(key=lambda m: m["avg_rank"])
+        for b in outcome["best"]:
+            b["owner"] = b["team"].owner
+    rounds = _draft.round_summary(picks) if picks else []
+    rookie_drafts = league.seasons.filter(draft_rounds__gt=0, draft_rounds__lt=10).exists()
+    return {
+        "slots": slots,
+        "slot_years": slot_years,
+        "rounds": rounds,
+        "round1_hit": rounds[0]["hit_pct"] if rounds else None,
+        "steals": [card(p) for p in _draft.steals(picks)],
+        "busts": [card(p) for p in _draft.busts(picks)],
+        "outcome": outcome,
+        "managers": managers,
+        "value_years": value_years,
+        "skipped_years": skipped_years,
+        "picks": len(picks),
+        "rookie_drafts": rookie_drafts,
+        "starter_cutoffs": {
+            "one_spot": full[-1].team_count if full else 0,
+            "two_spots": 2 * full[-1].team_count if full else 0,
+        },
+    }
+
+
 def clear_caches() -> None:
     """Forget every cached league computation.
 
@@ -1386,7 +1521,7 @@ def clear_caches() -> None:
     the process doesn't change. Call this after re-seeding inside a running
     process, and between tests, where a rolled-back league's pk gets reused.
     """
-    for fn in (league_totals, _complete_inputs, _odds_by_week, _luck_rows, model_calibration):
+    for fn in (league_totals, _complete_inputs, _odds_by_week, _luck_rows, model_calibration, draft_review):
         fn.cache_clear()
 
 

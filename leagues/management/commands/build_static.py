@@ -114,6 +114,7 @@ class Command(BaseCommand):
             reverse("leagues:rivalries"),
             reverse("leagues:rules"),
             reverse("leagues:models"),
+            reverse("leagues:drafts"),
         ]
         urls += [
             reverse("leagues:manager_detail", args=[o.pk])
