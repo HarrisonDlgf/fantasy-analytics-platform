@@ -31,6 +31,33 @@ from ...models import (
     TeamSeason,
 )
 
+# Lineups pulled before the ESPN position-id fix read each player's position
+# through the lineup-slot table, so QB came out as "TQB", WR as "RB/WR", TE as
+# "WR" and K as "WR/TE". "TQB", "RB/WR" and "WR/TE" are never a player's own
+# position, so a season holding any of them was read that way throughout and is
+# translated back whole -- including "WR", which in such a season means TE.
+SLOT_LABEL_FIX = {"TQB": "QB", "RB/WR": "WR", "WR": "TE", "WR/TE": "K"}
+SLOT_ONLY_LABELS = {"TQB", "RB/WR", "WR/TE"}
+
+
+def repair_positions(season_data: dict) -> int:
+    """Fix a season's slot-labelled positions in place. Returns how many changed."""
+    slots = [
+        p
+        for td in season_data.get("teams") or []
+        for week_slots in (td.get("rosters") or {}).values()
+        for p in week_slots
+    ]
+    if not any(p.get("position") in SLOT_ONLY_LABELS for p in slots):
+        return 0
+    changed = 0
+    for p in slots:
+        fixed = SLOT_LABEL_FIX.get(p.get("position"))
+        if fixed:
+            p["position"] = fixed
+            changed += 1
+    return changed
+
 
 class Command(BaseCommand):
     help = "Seed the database from the generated league history JSON."
@@ -139,9 +166,11 @@ class Command(BaseCommand):
         stats = {"seasons": 0, "teams": 0, "matchups": 0, "skipped_teams": 0,
                  "roster_spots": 0, "draft_picks": 0}
 
+        drafts = []
         for sd in seasons_data:
             year = sd["year"]
             played = bool(sd["matchups"])
+            repair_positions(sd)
             season, _ = Season.objects.update_or_create(
                 league=league,
                 year=year,
@@ -245,13 +274,18 @@ class Command(BaseCommand):
                 ]
             )
             stats["matchups"] += Matchup.objects.filter(season=season).count()
-            stats["draft_picks"] += self._seed_draft(season, sd, teams_by_ext)
+            drafts.append((season, sd, teams_by_ext))
 
             if played and cfg.get("place_non_playoff_by_regular_season"):
                 self._place_by_regular_season(
                     season, self._tiebreak_for(cfg, year)
                 )
             self._set_season_honors(season, played)
+
+        # Drafts last: a pick's position is backfilled from the lineups, and
+        # every season's lineups must be the freshly seeded ones by then.
+        for season, sd, teams_by_ext in drafts:
+            stats["draft_picks"] += self._seed_draft(season, sd, teams_by_ext)
 
         self.stdout.write(
             self.style.SUCCESS(
@@ -396,14 +430,16 @@ class Command(BaseCommand):
         if not picks:
             return 0
 
-        known: dict[str, tuple[str, str]] = {}
+        # Prefer the draft's own season (a player's team and even position can
+        # change), then the nearest season that has him.
+        known: dict[str, tuple[int, str, str]] = {}
         if any(not p.get("position") for p in picks):
-            for spot in RosterSpot.objects.filter(
+            for year, name, position, pro in RosterSpot.objects.filter(
                 team_season__season__league_id=season.league_id
-            ).values_list("player_name", "position", "pro_team"):
-                name, position, pro = spot
-                if name and position and name not in known:
-                    known[name] = (position, pro)
+            ).values_list("team_season__season__year", "player_name", "position", "pro_team"):
+                gap = abs(year - season.year)
+                if name and position and (name not in known or gap < known[name][0]):
+                    known[name] = (gap, position, pro)
 
         rows = []
         for p in picks:
@@ -411,8 +447,8 @@ class Command(BaseCommand):
             if team is None:
                 continue
             position, pro = p.get("position") or "", p.get("pro_team") or ""
-            if not position:
-                position, pro = known.get(p["player_name"], (position, pro))
+            if not position and p["player_name"] in known:
+                _, position, pro = known[p["player_name"]]
             rows.append(
                 DraftPick(
                     season=season,

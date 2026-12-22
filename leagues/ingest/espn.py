@@ -16,7 +16,7 @@ import os
 
 import requests
 from espn_api.football import League
-from espn_api.football.constant import POSITION_MAP, PRO_TEAM_MAP
+from espn_api.football.constant import PRO_TEAM_MAP
 
 from .base import (
     DraftPickSnapshot,
@@ -39,7 +39,11 @@ SLOT_IDS = {
     8: "DT", 9: "DE", 10: "LB", 11: "DL", 12: "CB", 13: "S", 14: "DB", 15: "DP",
     16: "D/ST", 17: "K", 18: "P", 19: "HC", 20: "BE", 21: "IR", 23: "RB/WR/TE", 24: "ER",
 }
-POSITION_IDS = {k: v for k, v in POSITION_MAP.items() if isinstance(k, int)}
+# A player's `defaultPositionId` is a separate numbering from lineup slots --
+# 1 is QB, but slot 1 is "TQB". Reading it through the slot table stored every
+# pre-2019 QB as "TQB", WR as "RB/WR", TE as "WR" and K as "WR/TE".
+POSITION_IDS = {1: "QB", 2: "RB", 3: "WR", 4: "TE", 5: "K", 7: "P", 9: "DT", 10: "DE",
+                11: "LB", 12: "CB", 13: "S", 14: "HC", 16: "D/ST"}
 PRO_TEAM_IDS = {k: v for k, v in PRO_TEAM_MAP.items() if isinstance(k, int)}
 
 
