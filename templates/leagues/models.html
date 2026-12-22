@@ -6,12 +6,14 @@
   <div class="wrap">
     <div class="eyebrow">{{ league.name }}</div>
     <h1 style="margin-top:10px">Models</h1>
-    <p class="hero__tagline">Four models built on this league's data, each scored against what actually happened.</p>
+    <p class="hero__tagline">Four models built on this league's data, each scored against what actually happened, plus the
+      checks run on every lineup before it locks.</p>
     <div class="models-grid" style="margin-top:20px">
       <a class="model-card" href="#simulator"><h3>Season simulator</h3><p>Monte Carlo playoff and title odds, re-run after every week of every season.</p></a>
       <a class="model-card" href="#luck"><h3>Luck</h3><p>All-play expected wins and every-schedule replays: how much of a record was the draw.</p></a>
       <a class="model-card" href="#draft"><h3>Draft tendencies</h3><p>When each manager first takes each position, from their recent drafts.</p></a>
       <a class="model-card" href="#projections"><h3>Projection backtest</h3><p>Ridge, Huber and gradient boosting against the market, cross-validated by season.</p></a>
+      <a class="model-card" href="#gameday"><h3>Gameday checks</h3><p>Weather and injury flags for every starter before lineups lock.</p></a>
     </div>
   </div>
 </div>
@@ -181,6 +183,55 @@
       and does nothing for receivers. Recalibrating the market on the other season makes it worse, because league-wide scoring shifts don't carry
       over from one year to the next.</p>
     {% else %}<div class="empty">Run <code>python -m analytics.projections.backtest</code> to produce the results file.</div>{% endif %}
+  </div>
+</section>
+
+<section id="gameday">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Gameday checks</h2>
+      <span class="eyebrow">Before every lineup lock · run in season, not on this site</span>
+    </div>
+    <p class="model-note">Every starter gets two checks before lineups lock. They need live forecasts and injury reports, and this
+      site never calls an outside service, so it shows the rules instead of running them. The thresholds below are read
+      straight from <code>analytics/gameday.py</code>.</p>
+    <div class="grid-2">
+      <div>
+        <h3 class="subhead">Weather</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Flag</th><th>When</th></tr></thead>
+            <tbody>
+              <tr><td class="strong">Rain or snow</td><td>{{ gameday.rain_rate }} in in any hour, or {{ gameday.rain_total }} in over the game</td></tr>
+              <tr><td class="strong">Likely rain</td><td>{{ gameday.rain_chance }}% chance in any hour</td></tr>
+              <tr><td class="strong">Wind</td><td>{{ gameday.wind }} mph sustained or {{ gameday.gust }} mph gusts</td></tr>
+              <tr><td class="strong">Cold</td><td>{{ gameday.cold }}°F or colder at kickoff</td></tr>
+              <tr><td class="strong">Domes</td><td>Skipped</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="model-note" style="margin-top:10px">An hourly forecast (Open-Meteo) at each outdoor stadium, over the kickoff
+          hour and the three after it. Rain is checked first: the worst weather game of 2026 was a 16&ndash;0 downpour, not a
+          windy one. Forecasts more than about three days out are rough, so the check is re-run the morning of the game.</p>
+      </div>
+      <div>
+        <h3 class="subhead">Injuries and news</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Starter is</th><th>Then</th></tr></thead>
+            <tbody>
+              <tr><td class="strong">{{ gameday.bench_statuses|join:", " }}, or on bye</td>
+                <td>Bench him for the best healthy bench player who fits the slot</td></tr>
+              <tr><td class="strong">{{ gameday.watch_statuses|join:", " }}</td><td>Read the latest news before lock</td></tr>
+              <tr><td class="strong">Out-projected by {{ gameday.swap_margin }}+ points by a healthy bench player who fits</td>
+                <td>Suggest the swap</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="model-note" style="margin-top:10px">Statuses come from the platform's injury report, and the latest headlines
+          are pulled for anyone flagged. A player who can't play is replaced before any mere upgrade is suggested.</p>
+      </div>
+    </div>
   </div>
 </section>
 {% endblock %}

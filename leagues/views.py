@@ -234,6 +234,7 @@ def models(request):
             "luck": stats.luck_leaderboard(league),
             "draft": stats.draft_tendencies(league),
             "backtest": stats.projection_backtest(),
+            "gameday": stats.gameday_rules(),
             "latest": league.seasons.filter(is_complete=True).order_by("-year").first(),
         }
     )

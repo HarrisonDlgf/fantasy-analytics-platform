@@ -20,6 +20,7 @@ import numpy as _np
 from django.db.models import Max, Q, Sum
 
 from analytics import draft as _draft
+from analytics import gameday as _gameday
 from analytics import luck as _luck
 from analytics import season_sim as _sim
 
@@ -1512,6 +1513,11 @@ def draft_review(league_pk: int) -> dict:
             "two_spots": 2 * full[-1].team_count if full else 0,
         },
     }
+
+
+def gameday_rules() -> dict:
+    """The pre-lock weather and injury thresholds, from `analytics.gameday`."""
+    return _gameday.rules()
 
 
 def clear_caches() -> None:
